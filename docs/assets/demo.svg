@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="609" viewBox="0 0 960 609" role="img" aria-labelledby="title desc">
+  <title id="title">aidf in a terminal</title>
+  <desc id="desc">Log in, list projects, set a default project, parse contract.pdf to Markdown, then parse it again with --json: the file is not uploaded again.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; white-space: pre; }
+    .p { fill: #7ee787; } .c { fill: #f0f6fc; font-weight: 600; } .o { fill: #c9d1d9; } .e { fill: #8b949e; }
+  </style>
+  <rect width="960" height="609" rx="10" fill="#0d1117"/>
+  <rect width="960" height="34" rx="10" fill="#161b22"/>
+  <rect y="24" width="960" height="10" fill="#161b22"/>
+  <circle cx="22" cy="17" r="6" fill="#ff5f57"/><circle cx="42" cy="17" r="6" fill="#febc2e"/><circle cx="62" cy="17" r="6" fill="#28c840"/>
+  <text x="480" y="22" text-anchor="middle" class="e" style="font-size:12px">~/docs</text>
+  <text x="24" y="62"><tspan class="p">$ </tspan><tspan class="c">aidf login</tspan></text>
+  <text x="24" y="83" class="o">API key: </text>
+  <text x="24" y="104" class="e">saved the API key to OS keyring</text>
+  <text x="24" y="146"><tspan class="p">$ </tspan><tspan class="c">aidf projects</tspan></text>
+  <text x="24" y="167" class="o">ID          NAME</text>
+  <text x="24" y="188" class="o">aB3dE5fG7h  Contracts</text>
+  <text x="24" y="209" class="o">Kp9Lm2Nq4R  Invoices</text>
+  <text x="24" y="251"><tspan class="p">$ </tspan><tspan class="c">aidf config set project aB3dE5fG7h</tspan></text>
+  <text x="24" y="272" class="e">saved project (/home/me/.config/aidf/config.json)</text>
+  <text x="24" y="314"><tspan class="p">$ </tspan><tspan class="c">aidf parse contract.pdf --output md</tspan></text>
+  <text x="24" y="335" class="o">/home/me/docs/contract.md</text>
+  <text x="24" y="377"><tspan class="p">$ </tspan><tspan class="c">aidf parse contract.pdf --output md --json | jq '.results[0]'</tspan></text>
+  <text x="24" y="398" class="e">contract.pdf: already submitted, not uploading again (document_uuid 9b1f4c2e-7a3d-4e8b-a5c6-2d0e8f6b1c37)</text>
+  <text x="24" y="419" class="o">{</text>
+  <text x="24" y="440" class="o">  "path": "contract.pdf",</text>
+  <text x="24" y="461" class="o">  "document_uuid": "9b1f4c2e-7a3d-4e8b-a5c6-2d0e8f6b1c37",</text>
+  <text x="24" y="482" class="o">  "outcome": "succeeded",</text>
+  <text x="24" y="503" class="o">  "reused": true,</text>
+  <text x="24" y="524" class="o">  "status": "succeeded",</text>
+  <text x="24" y="545" class="o">  "files": ["/home/me/docs/contract.md"]</text>
+  <text x="24" y="566" class="o">}</text>
+</svg>

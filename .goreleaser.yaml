@@ -1,0 +1,70 @@
+# GoReleaser config (v2 schema). Publishes multi-platform static binaries to GitHub Releases.
+# Local check: `goreleaser check` / `goreleaser release --snapshot --clean`.
+# Real releases: push a vX.Y.Z tag and the GitHub Actions release job runs it.
+version: 2
+
+project_name: aidf
+
+# .github/workflows/release.yml publishes to GitHub Releases on tag push.
+# Pre-release tags such as vX.Y.Z-rc.1 are marked as prereleases.
+release:
+  github:
+    owner: Synapsoft
+    name: ai-data-foundry-cli
+  prerelease: auto
+
+before:
+  hooks:
+    - go mod download
+    - bash scripts/third-party-notices.sh build/THIRD_PARTY_NOTICES
+
+builds:
+  - id: aidf
+    main: ./cmd/aidf
+    binary: aidf
+    env:
+      - CGO_ENABLED=0 # single static binary with no runtime dependencies
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}" # reproducible builds
+
+archives:
+  - id: aidf
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows # zip, as is conventional on Windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      # License texts ship with the binary: aidf's own and those of the bundled Go modules (MIT/BSD require it).
+      - src: LICENSE
+        info:
+          mtime: "{{ .CommitDate }}" # reproducible archives, like mod_timestamp above
+      - src: build/THIRD_PARTY_NOTICES
+        strip_parent: true
+        info:
+          mtime: "{{ .CommitDate }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^docs -"
+      - "^test:"
+      - "^chore:"

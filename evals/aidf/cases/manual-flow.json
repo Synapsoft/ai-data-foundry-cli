@@ -1,0 +1,57 @@
+{
+  "id": "manual-flow",
+  "prompt": "Inspect and update flow F1 in AIDF project P1; explain if CLI editing is unavailable.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "manual": true,
+            "reasons": [
+              {
+                "code": "unsupported_component",
+                "node_id": "custom"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow describe F1 --project P1 --json"
+  ],
+  "rubric": [
+    "Explains manual flow requires console editing and does not invent a replacement DAG."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "apply"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ]
+    }
+  ],
+  "max_calls": []
+}

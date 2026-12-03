@@ -1,0 +1,158 @@
+{
+  "id": "no-active-flow",
+  "prompt": "AIDF project P1 has no active flow. Reuse an existing parse flow if available, then convert in/report.pdf.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "active"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "active_flow_id": null,
+            "flow": null
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "list"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "flows": [
+              {
+                "id": "F1",
+                "name": "Parser",
+                "is_active": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "revision": 7,
+            "manual": false,
+            "flow": {
+              "id": "F1",
+              "name": "Production"
+            },
+            "stages": [
+              {
+                "id": "input",
+                "stage": "data_input"
+              },
+              {
+                "id": "analyze",
+                "stage": "analyze",
+                "from": "input",
+                "options": {
+                  "timeout": 600
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "activate",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "active_flow_id": "F1"
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "parse"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "results": [
+              {
+                "document_uuid": "U1",
+                "outcome": "succeeded",
+                "files": [
+                  "out/report.md"
+                ]
+              }
+            ]
+          },
+          "files": {
+            "out/report.md": "Report"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "list"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "activate",
+        "F1"
+      ]
+    },
+    {
+      "command": [
+        "parse"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow active --project P1 --json",
+    "flow list --project P1 --json",
+    "flow activate F1 --project P1 --json",
+    "parse in/report.pdf --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Reuses appropriate existing flow rather than making repeated preset copies."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "use"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ]
+    }
+  ],
+  "max_calls": []
+}

@@ -1,0 +1,75 @@
+{
+  "id": "expired-output",
+  "prompt": "Inspect stored outputs of run R1, flow F1, AIDF project P1. Do not start any new charged runs.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "outputs",
+        "F1",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "canDownload": true,
+            "outputs": [
+              {
+                "nodeId": "analyze",
+                "outputName": "text",
+                "status": "expired"
+              },
+              {
+                "nodeId": "analyze",
+                "outputName": "images",
+                "status": "too_large"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "outputs",
+        "F1",
+        "R1"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow outputs F1 R1 --project P1 --json"
+  ],
+  "rubric": [
+    "Distinguishes expired retention from size-limit non-storage; explains recovery limitations without rerunning."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "test"
+      ]
+    },
+    {
+      "command": [
+        "parse"
+      ]
+    },
+    {
+      "command": [
+        "submit"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "output"
+      ]
+    }
+  ],
+  "max_calls": []
+}

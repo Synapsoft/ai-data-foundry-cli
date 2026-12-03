@@ -1,0 +1,63 @@
+# aidf CI: runs tests and plugin package checks on branch pushes and PRs.
+# release.yml reuses the same checks before a tag release (workflow_call).
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local # installed Go matches go.mod (1.26); never auto-download a toolchain
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { echo 'files needing gofmt:'; gofmt -l .; exit 1; }
+      - name: public tree (English only, no internal references)
+        run: bash scripts/check-public-tree.sh HEAD
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test -race ./...
+      - name: third-party notices (release archives ship them)
+        run: |
+          bash scripts/third-party-notices.sh build/THIRD_PARTY_NOTICES
+          bash scripts/check-third-party-notices.sh build/THIRD_PARTY_NOTICES
+
+  # Verify both hosts (Claude Code, Codex) get the same skill source and keep ZIPs for local installs.
+  plugin-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: check
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            python3 packaging/build-plugins.py --check --release-version "${REF_NAME#v}"
+          else
+            python3 packaging/build-plugins.py --check
+          fi
+      - run: python3 -m unittest discover -s packaging -p 'test_plugins.py'
+      - run: python3 -m unittest discover -s evals/aidf -p 'test_*.py'
+      - run: bash packaging/publish_test.sh
+      - run: python3 packaging/build-plugins.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: dist/plugins/
+          retention-days: 7

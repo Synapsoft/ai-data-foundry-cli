@@ -1,0 +1,18 @@
+{
+  "name": "synap-aidf",
+  "owner": {
+    "name": "Synapsoft"
+  },
+  "plugins": [
+    {
+      "name": "aidf",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/Synapsoft/ai-data-foundry-cli.git",
+        "path": "plugins/aidf",
+        "ref": "releases"
+      },
+      "description": "Process documents and operate AI Data Foundry workflows with aidf."
+    }
+  ]
+}

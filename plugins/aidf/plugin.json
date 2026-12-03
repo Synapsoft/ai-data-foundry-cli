@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aidf",
+  "version": "0.4.5",
+  "description": "Operate the aidf CLI to process documents, edit and test workflows, and diagnose runs in AI Data Foundry.",
+  "author": { "name": "Synapsoft" },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AI Data Foundry",
+        "shortDescription": "Documents and workflows",
+        "longDescription": "Use the locally installed aidf CLI to process documents, resume jobs, safely edit and test flows, and inspect node outputs. Requires AIDF credentials and local shell access.",
+        "developerName": "Synapsoft",
+        "capabilities": ["Read", "Write"],
+        "defaultPrompt": "Use aidf to process my documents or inspect an AIDF workflow."
+      }
+    }
+  }
+}

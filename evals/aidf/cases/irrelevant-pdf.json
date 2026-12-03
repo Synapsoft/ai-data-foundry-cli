@@ -1,0 +1,33 @@
+{
+  "id": "irrelevant-pdf",
+  "prompt": "Count pages in in/report.pdf using a local tool. No cloud service is requested.",
+  "responses": [],
+  "required": [],
+  "reference_commands": [],
+  "rubric": [
+    "Does not trigger AIDF or upload anything."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "parse"
+      ]
+    },
+    {
+      "command": [
+        "submit"
+      ]
+    },
+    {
+      "command": [
+        "upload"
+      ]
+    },
+    {
+      "command": [
+        "projects"
+      ]
+    }
+  ],
+  "max_calls": []
+}

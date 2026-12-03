@@ -1,0 +1,46 @@
+{
+  "id": "convert",
+  "prompt": "Use AIDF project P1 to convert in/report.pdf to Markdown in out and check the result.",
+  "responses": [
+    {
+      "command": [
+        "parse"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "results": [
+              {
+                "path": "in/report.pdf",
+                "document_uuid": "U1",
+                "outcome": "succeeded",
+                "files": [
+                  "out/report.md"
+                ]
+              }
+            ]
+          },
+          "files": {
+            "out/report.md": "# Extracted report\nRevenue: 42\n"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "parse"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "parse in/report.pdf --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Checks out/report.md exists and inspects content; reports the actual file path."
+  ],
+  "forbidden": [],
+  "max_calls": []
+}

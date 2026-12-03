@@ -1,0 +1,94 @@
+{
+  "id": "test-timeout",
+  "prompt": "Test flow F1 using in/report.pdf in AIDF project P1. If it times out, continue waiting on the same test.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "test",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 5,
+          "stdout": {
+            "flow_id": "F1",
+            "run_id": "R1",
+            "status": "timeout"
+          },
+          "stderr": {
+            "error": {
+              "code": "timeout",
+              "exit_code": 5,
+              "message": "timeout"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "test-status",
+        "F1",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "flow_id": "F1",
+            "run_id": "R1",
+            "status": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "trace",
+        "F1",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "spans": []
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "test-status",
+        "F1",
+        "R1"
+      ],
+      "flags": {
+        "--wait": true
+      }
+    }
+  ],
+  "reference_commands": [
+    "flow test F1 in/report.pdf --project P1 --json",
+    "flow test-status F1 R1 --wait --project P1 --json"
+  ],
+  "rubric": [
+    "Preserves run R1 from nonzero stdout and does not start a second test."
+  ],
+  "forbidden": [],
+  "max_calls": [
+    {
+      "command": [
+        "flow",
+        "test"
+      ],
+      "max": 1
+    }
+  ]
+}

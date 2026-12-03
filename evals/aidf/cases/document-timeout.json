@@ -1,0 +1,94 @@
+{
+  "id": "document-timeout",
+  "prompt": "AIDF document U1 in project P1 previously timed out. Collect its Markdown in out; do not submit it again.",
+  "responses": [
+    {
+      "command": [
+        "wait",
+        "U1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "results": [
+              {
+                "document_uuid": "U1",
+                "outcome": "succeeded"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "status",
+        "U1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "document_uuid": "U1",
+            "class": "succeeded",
+            "status": "COMPLETED"
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "result",
+        "U1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "document_uuid": "U1",
+            "files": [
+              "out/U1.md"
+            ]
+          },
+          "files": {
+            "out/U1.md": "Recovered"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "result",
+        "U1"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "wait U1 --project P1 --json",
+    "result U1 --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Uses the original UUID and verifies the recovered file."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "submit"
+      ]
+    },
+    {
+      "command": [
+        "upload"
+      ]
+    },
+    {
+      "command": [
+        "parse"
+      ]
+    }
+  ],
+  "max_calls": []
+}

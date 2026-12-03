@@ -1,0 +1,117 @@
+{
+  "id": "truncated-output",
+  "prompt": "Inspect full output text for node analyze of run R1, flow F1, AIDF project P1; the preview is truncated.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "trace",
+        "F1",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "nodes": [
+              {
+                "nodeId": "analyze",
+                "truncated": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "outputs",
+        "F1",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "canDownload": true,
+            "outputs": [
+              {
+                "nodeId": "analyze",
+                "outputName": "text",
+                "status": "stored"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "output",
+        "F1",
+        "R1",
+        "analyze",
+        "text"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "files": [
+              {
+                "path": "out/analyze/text/text.json",
+                "node_id": "analyze",
+                "output_name": "text"
+              }
+            ],
+            "skipped": []
+          },
+          "files": {
+            "out/analyze/text/text.json": "{\"text\":\"full result\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "outputs",
+        "F1",
+        "R1"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "output",
+        "F1",
+        "R1",
+        "analyze",
+        "text"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow outputs F1 R1 --project P1 --json",
+    "flow output F1 R1 analyze text --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Discovers actual outputName and reads the saved file."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "output"
+      ],
+      "flags": {
+        "--all": true
+      }
+    }
+  ],
+  "max_calls": []
+}

@@ -1,0 +1,2 @@
+{"spec_version": 1, "flow": {"id": "3f0c-flow", "name": "분류 플로우", "folder_id": "9a1e-folder"}, "revision": 7, "manual": true,
+ "reasons": [{"code": "unsupported_block", "node_id": "HTTPMultipartFileUpload-x", "detail": "스펙 단계가 없는 블록입니다: HTTPMultipartFileUpload"}]}

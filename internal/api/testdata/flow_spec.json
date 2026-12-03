@@ -1,0 +1,19 @@
+{
+  "spec_version": 1,
+  "flow": {"id": "3f0c-flow", "name": "분류 플로우", "folder_id": "9a1e-folder"},
+  "revision": 7,
+  "manual": false,
+  "stages": [
+    {"id": "DataInputTrigger-PMshS", "stage": "data_input"},
+    {"id": "AnalyzeDocument-m0cN3", "stage": "analyze", "from": "DataInputTrigger-PMshS", "options": {"timeout": 600}},
+    {"id": "DocuClassify-N6JEd", "stage": "classify", "from": "AnalyzeDocument-m0cN3",
+     "options": {"categories": [{"category_key": "cat_tq9pb3i1", "category_name": "계약서", "selected": true}]}},
+    {"id": "ReviewCompleteTrigger-s1mFe", "stage": "review", "from": "DocuClassify-N6JEd.category_cat_tq9pb3i1_result"},
+    {"id": "Chunker-c", "stage": "chunk", "from": "ReviewCompleteTrigger-s1mFe"},
+    {"id": "KGPipeline-k", "stage": "kg_extract", "inputs": {"chunks": "Chunker-c"}},
+    {"id": "VectorLoader-v", "stage": "vector_load",
+     "inputs": {"chunks": "Chunker-c.search_chunks", "embedding": "TitanEmbeddings-e"},
+     "options": {"host": "db.internal", "password": {"$masked": true}}},
+    {"id": "LLMQuery-q", "stage": "llm_query", "from": ["AnalyzeResultTransform-1", "AnalyzeResultTransform-2.pages"]}
+  ]
+}

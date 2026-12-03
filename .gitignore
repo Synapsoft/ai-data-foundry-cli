@@ -1,0 +1,18 @@
+# Build output
+/aidf
+/dist/
+/build/
+/bin/
+__pycache__/
+
+# Tests/coverage
+*.out
+coverage.txt
+
+# Editor/OS
+.DS_Store
+.idea/
+.vscode/
+
+# Maintainers keep internal notes in a separate repository checked out here
+/private/

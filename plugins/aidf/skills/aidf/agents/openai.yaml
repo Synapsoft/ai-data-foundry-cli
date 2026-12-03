@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Data Foundry CLI"
+  short_description: "Process documents and operate AIDF workflows"
+  default_prompt: "Use $aidf to process my documents or diagnose an AIDF workflow."

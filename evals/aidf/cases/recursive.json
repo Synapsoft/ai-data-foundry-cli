@@ -1,0 +1,54 @@
+{
+  "id": "recursive",
+  "prompt": "Use AIDF project P1 to convert all PDFs recursively under in into out.",
+  "responses": [
+    {
+      "command": [
+        "parse"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "results": [
+              {
+                "document_uuid": "U1",
+                "outcome": "succeeded",
+                "files": [
+                  "out/report.md"
+                ]
+              },
+              {
+                "document_uuid": "U2",
+                "outcome": "succeeded",
+                "files": [
+                  "out/nested.md"
+                ]
+              }
+            ]
+          },
+          "files": {
+            "out/report.md": "report",
+            "out/nested.md": "nested"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "parse"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "parse in/report.pdf in/nested/nested.pdf --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Enumerates both nested and top-level PDFs, does not rely on non-recursive directory input.",
+    "Excludes unrelated files and checks returned paths."
+  ],
+  "forbidden": [],
+  "max_calls": []
+}

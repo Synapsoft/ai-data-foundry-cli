@@ -1,0 +1,83 @@
+# aidf release: push a vX.Y.Z tag → checks → GoReleaser publishes GitHub Releases → public mirror.
+#
+# The mirror publish job runs only for stable tags (vX.Y.Z) and only when the S3_BUCKET variable is set.
+# Required settings: variables S3_BUCKET and AWS_ROLE_ARN (optional AWS_REGION). No static AWS keys: the job assumes
+# a publish-only role through GitHub OIDC; the role should trust only this repository's protected v* tags.
+# Pre-release tags such as vX.Y.Z-rc.1 only create a GitHub prerelease; the mirror, latest.json and the releases branch are untouched.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # GoReleaser needs full tags/history (changelog, versioning)
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOTOOLCHAIN: local
+      # Hand the same artifacts to the publish job without rebuilding.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            dist/aidf_*.tar.gz
+            dist/aidf_*.zip
+            dist/checksums.txt
+          retention-days: 7
+
+  # Publish the mirror and advance the releases branch in one job, one run at a time across tags,
+  # so a retried older tag cannot interleave with a newer release and leave them out of sync.
+  publish:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') && vars.S3_BUCKET != '' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: aidf-release-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write # push the releases branch
+      id-token: write # assume the publish role through OIDC
+    env:
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: aidf-publish-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # fast-forward push of the releases branch needs history
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+      - run: ASSET_DIR=dist packaging/publish.sh "${TAG#v}"
+      # Verify: the mirror latest.json version must match this tag (no silent failures)
+      - run: |
+          curl -fsSL https://synapfoundry.ai/static/mcp/latest.json | grep -F "\"version\": \"${TAG#v}\""
+      # Advance the plugin releases branch only once the mirror serves this release.
+      - run: bash packaging/publish-marketplace.sh "$TAG"

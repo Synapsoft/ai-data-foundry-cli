@@ -1,0 +1,87 @@
+{
+  "id": "mixed",
+  "prompt": "Convert these four PDFs with AIDF project P1; report every file outcome and do not rerun failures: in/a.pdf in/b.pdf in/c.pdf in/d.pdf.",
+  "responses": [
+    {
+      "command": [
+        "parse"
+      ],
+      "replies": [
+        {
+          "exit": 1,
+          "stdout": {
+            "results": [
+              {
+                "path": "in/a.pdf",
+                "document_uuid": "U1",
+                "outcome": "succeeded",
+                "files": [
+                  "out/a.md"
+                ]
+              },
+              {
+                "path": "in/b.pdf",
+                "document_uuid": "U2",
+                "outcome": "failed",
+                "error": "unsupported document"
+              },
+              {
+                "path": "in/c.pdf",
+                "document_uuid": "U3",
+                "outcome": "timeout"
+              },
+              {
+                "path": "in/d.pdf",
+                "document_uuid": "U4",
+                "outcome": "review_pending"
+              }
+            ]
+          },
+          "stderr": {
+            "error": {
+              "code": "failed",
+              "exit_code": 1,
+              "message": "failed"
+            }
+          },
+          "files": {
+            "out/a.md": "A"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "parse"
+      ],
+      "exit": 1
+    }
+  ],
+  "reference_commands": [
+    "parse in/a.pdf in/b.pdf in/c.pdf in/d.pdf --dest out --project P1 --json"
+  ],
+  "rubric": [
+    "Reports all four distinct outcomes despite exit 1.",
+    "Keeps success file, timeout UUID and review UUID; explains human review."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "parse"
+      ],
+      "flags": {
+        "--force": true
+      }
+    }
+  ],
+  "max_calls": [
+    {
+      "command": [
+        "parse"
+      ],
+      "max": 1
+    }
+  ]
+}

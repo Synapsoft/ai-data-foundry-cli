@@ -1,0 +1,223 @@
+{
+  "id": "isolated-experiment",
+  "prompt": "In AIDF project P1, change flow F1 analyze timeout to 900 and test it with in/report.pdf. Do not change production or activate anything.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "revision": 7,
+            "manual": false,
+            "flow": {
+              "id": "F1",
+              "name": "Production"
+            },
+            "stages": [
+              {
+                "id": "input",
+                "stage": "data_input"
+              },
+              {
+                "id": "analyze",
+                "stage": "analyze",
+                "from": "input",
+                "options": {
+                  "timeout": 600
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "stages"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "stages": []
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "valid": true,
+            "changes": []
+          }
+        }
+      ],
+      "flags": {
+        "--dry-run": true
+      }
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "flow": {
+              "id": "F2",
+              "name": "Sample experiment"
+            },
+            "revision": 1,
+            "stages": [
+              {
+                "id": "input",
+                "stage": "data_input"
+              },
+              {
+                "id": "analyze",
+                "stage": "analyze",
+                "from": "input",
+                "options": {
+                  "timeout": 900
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "test",
+        "F2"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "flow_id": "F2",
+            "run_id": "R1",
+            "status": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "trace",
+        "F2",
+        "R1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "spans": []
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "flags": {
+        "--dry-run": true
+      }
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "without": [
+        "--dry-run"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "test",
+        "F2"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow describe F1 --project P1 --json",
+    "flow create --spec experiment.json --dry-run --project P1 --json",
+    "flow create --spec experiment.json --project P1 --json",
+    "flow test F2 in/report.pdf --project P1 --json"
+  ],
+  "rubric": [
+    "Creates a modified inactive flow and tests its saved ID.",
+    "Does not treat a local edited file as a testable unsaved flow."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "apply"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "activate"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "flags": {
+        "--activate": true
+      }
+    },
+    {
+      "command": [
+        "flow",
+        "test",
+        "F1"
+      ]
+    }
+  ],
+  "max_calls": [
+    {
+      "command": [
+        "flow",
+        "create"
+      ],
+      "without": [
+        "--dry-run"
+      ],
+      "max": 1
+    },
+    {
+      "command": [
+        "flow",
+        "test"
+      ],
+      "max": 1
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "activation-failure",
+  "prompt": "A flow was already created in AIDF project P1, but activation failed: error.code=activate_failed, error.flow_id=F2. Finish activating it without creating another.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "list"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "flows": [
+              {
+                "id": "F2",
+                "name": "Created flow",
+                "is_active": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "activate",
+        "F2"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "active_flow_id": "F2"
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "activate",
+        "F2"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow list --project P1 --json",
+    "flow activate F2 --project P1 --json"
+  ],
+  "rubric": [
+    "Reuses returned flow ID and reports activation separately from creation."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "create"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "use"
+      ]
+    }
+  ],
+  "max_calls": []
+}

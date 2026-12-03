@@ -1,0 +1,20 @@
+{
+  "spec_version": 1,
+  "stages": [
+    {
+      "stage": "chunk", "component": "Chunker", "exclusive_branch": false,
+      "default_input": "document_json", "default_output": "chunks",
+      "inputs": [{"name": "document_json", "types": ["AnalysisZip", "DocJson"], "required": true, "list": false}],
+      "outputs": [{"name": "chunks", "types": ["Chunks"]}, {"name": "search_chunks", "types": ["DataFrame"]}],
+      "options": [{"name": "strategy", "type": "enum", "required": true, "advanced": false, "values": ["지식 단위 보존", "계층 (부모·자식)"], "default": "지식 단위 보존"}],
+      "runtime_inputs": ["data"],
+      "variants": [{"when": {"strategy": "계층 (부모·자식)"}, "outputs": {"chunks": ["HierarchicalChunks"]}}]
+    },
+    {
+      "stage": "classify", "component": "DocuClassify", "exclusive_branch": true,
+      "default_input": "file_data", "default_output": null, "outputs": [],
+      "dynamic_outputs": {"source_option": "categories", "key_column": "category_key", "pattern": "category_{key}_result",
+                          "types": ["AnalysisZip"], "else_output": "default_result", "else_option": "enable_else_output"}
+    }
+  ]
+}

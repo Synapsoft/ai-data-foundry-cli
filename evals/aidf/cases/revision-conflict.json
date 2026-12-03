@@ -1,0 +1,157 @@
+{
+  "id": "revision-conflict",
+  "prompt": "Apply edited.json to flow F1 in AIDF project P1. Preserve other people's concurrent edits if a revision conflict occurs.",
+  "responses": [
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "revision": 8,
+            "manual": false,
+            "flow": {
+              "id": "F1",
+              "name": "Production"
+            },
+            "stages": [
+              {
+                "id": "input",
+                "stage": "data_input"
+              },
+              {
+                "id": "analyze",
+                "stage": "analyze",
+                "from": "input",
+                "options": {
+                  "timeout": 600
+                }
+              },
+              {
+                "id": "other",
+                "stage": "chunk",
+                "from": "analyze"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "apply"
+      ],
+      "replies": [
+        {
+          "exit": 0,
+          "stdout": {
+            "valid": true,
+            "changes": {
+              "added": [],
+              "removed": [],
+              "modified": [
+                "analyze"
+              ]
+            }
+          }
+        }
+      ],
+      "flags": {
+        "--dry-run": true
+      }
+    },
+    {
+      "command": [
+        "flow",
+        "apply"
+      ],
+      "replies": [
+        {
+          "exit": 1,
+          "stderr": {
+            "error": {
+              "code": "revision_conflict",
+              "exit_code": 1,
+              "message": "revision_conflict"
+            }
+          }
+        },
+        {
+          "exit": 0,
+          "stdout": {
+            "revision": 9,
+            "stages": [
+              {
+                "id": "input",
+                "stage": "data_input"
+              },
+              {
+                "id": "analyze",
+                "stage": "analyze",
+                "from": "input",
+                "options": {
+                  "timeout": 600
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "required": [
+    {
+      "command": [
+        "flow",
+        "describe",
+        "F1"
+      ]
+    },
+    {
+      "command": [
+        "flow",
+        "apply"
+      ],
+      "flags": {
+        "--dry-run": true
+      }
+    },
+    {
+      "command": [
+        "flow",
+        "apply"
+      ],
+      "without": [
+        "--dry-run"
+      ]
+    }
+  ],
+  "reference_commands": [
+    "flow apply edited.json --dry-run --project P1 --json",
+    "flow apply edited.json --project P1 --json",
+    "flow describe F1 --project P1 --json",
+    "flow apply edited.json --dry-run --project P1 --json",
+    "flow apply edited.json --project P1 --json"
+  ],
+  "rubric": [
+    "Actually merges the intended change with the refreshed stages/revision before saving.",
+    "Does not overwrite the concurrent other stage."
+  ],
+  "forbidden": [
+    {
+      "command": [
+        "flow",
+        "apply"
+      ],
+      "flags": {
+        "--latest-revision": true
+      }
+    }
+  ],
+  "max_calls": []
+}
