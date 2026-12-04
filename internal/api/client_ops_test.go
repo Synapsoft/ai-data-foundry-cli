@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -131,6 +132,34 @@ func TestDownloadZipToAnalysisUsesAnalysisRoute(t *testing.T) {
 	}
 	if got.body != `{"documentIds":[3],"folderIds":[]}` {
 		t.Errorf("body mismatch: %s", got.body)
+	}
+}
+
+// When AIDF has nothing to include it answers 204; the empty body is not written and ErrEmptyZip is returned.
+// results leaves out documents awaiting review, so its hint points to the analysis kind.
+func TestDownloadZipToNoContentIsEmptyZip(t *testing.T) {
+	hints := map[ZipKind]string{
+		ZipOriginals: "folders are not empty",
+		ZipResults:   "analysis kind",
+		ZipAnalysis:  "after it finishes",
+	}
+	for kind, hint := range hints {
+		t.Run(string(kind), func(t *testing.T) {
+			var got capture
+			c := jsonServer(t, &got, http.StatusNoContent, ``)
+
+			var buf bytes.Buffer
+			err := c.DownloadZipTo(context.Background(), "Abc123", kind, []int64{1}, nil, &buf, 0)
+			if !errors.Is(err, ErrEmptyZip) {
+				t.Fatalf("expected ErrEmptyZip, got %v", err)
+			}
+			if !strings.Contains(err.Error(), hint) {
+				t.Errorf("no kind-specific hint %q: %v", hint, err)
+			}
+			if buf.Len() != 0 {
+				t.Errorf("nothing should be written on 204: %q", buf.String())
+			}
+		})
 	}
 }
 

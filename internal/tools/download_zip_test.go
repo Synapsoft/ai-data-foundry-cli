@@ -3,12 +3,15 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/api"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/ops"
 )
 
@@ -337,5 +340,33 @@ func TestDownloadZipToolAcceptsEmptyArchive(t *testing.T) {
 	}
 	if _, serr := os.Stat(out.ZipPath); serr != nil {
 		t.Errorf("the empty ZIP was not saved: %v", serr)
+	}
+}
+
+// When every selected document is left out, AIDF answers 204. That is reported as "nothing to download",
+// not as a non-ZIP response (permission denial), and no file or result directory is left behind.
+// Choosing only documents awaiting review with kind=results is the common case.
+func TestDownloadZipToolEmptySelectionReportsNothingToDownload(t *testing.T) {
+	_, client, cfg := opsFake(t, map[string]opsRoute{
+		route("POST", "/api/v1/projects/Abc123/documents/results-zip"): {status: http.StatusNoContent},
+	})
+	cfg.MaxResultBytes = 1 << 20
+
+	_, _, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{
+		Kind:        "results",
+		DocumentIDs: []int64{1},
+	})
+	if !errors.Is(err, api.ErrEmptyZip) {
+		t.Fatalf("expected ErrEmptyZip, got %v", err)
+	}
+	if strings.Contains(err.Error(), "non-ZIP response") || !strings.Contains(err.Error(), "analysis") {
+		t.Errorf("should point documents awaiting review to analysis: %v", err)
+	}
+	entries, rerr := os.ReadDir(cfg.OutputDir)
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatalf("read output_dir: %v", rerr)
+	}
+	if len(entries) != 0 {
+		t.Errorf("no file or directory should be left on 204: %+v", entries)
 	}
 }

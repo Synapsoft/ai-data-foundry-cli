@@ -586,6 +586,9 @@ func (c *call) downloadBulk(ctx context.Context, kindName, dest string, document
 	err = ops.SaveZip(ctx, cl, cfg, ops.ZipRequest{
 		ProjectID: project, Kind: kind, DocumentIDs: documents, FolderIDs: folders, Timeout: limit,
 	}, path)
+	if errors.Is(err, api.ErrEmptyZip) {
+		return &Error{Code: "api_error", Message: err.Error(), Exit: ExitError}
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("ZIP transfer did not finish within the time limit (%s). Increase AIDF_ZIP_TIMEOUT or narrow --document/--folder: %w", limit, context.DeadlineExceeded)
 	}

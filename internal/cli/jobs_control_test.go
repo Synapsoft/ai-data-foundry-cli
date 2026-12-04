@@ -108,6 +108,19 @@ func TestDownloadRejectsNonZipBody(t *testing.T) {
 	}
 }
 
+// A 204 (nothing to include) ends with api_error and points documents awaiting review to --analysis.
+func TestDownloadResultsNoContentExplains(t *testing.T) {
+	f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusNoContent, ``}})
+	dest := t.TempDir()
+	r := runRoutes(t, f, "download", "--results", "--document", "1", "--dest", dest, "--json")
+	if r.code != ExitError || errorCode(t, r.stderr) != "api_error" || !strings.Contains(r.stderr, "analysis") || strings.Contains(r.stderr, "non-ZIP response") {
+		t.Fatalf("exit=%d stderr=%q", r.code, r.stderr)
+	}
+	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+		t.Errorf("on failure no file should be left: %v", entries)
+	}
+}
+
 func TestDownloadBulkInputErrorsSendNothing(t *testing.T) {
 	f := newRouteFake(t, nil)
 	for _, args := range [][]string{
