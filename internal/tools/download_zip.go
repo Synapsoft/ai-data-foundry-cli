@@ -14,7 +14,7 @@ import (
 // DownloadZipInput is the download_zip tool input.
 type DownloadZipInput struct {
 	ProjectID   string  `json:"project_id,omitempty" jsonschema:"Target project publicId (when omitted: the default, or the only project the key's user owns)"`
-	Kind        string  `json:"kind" jsonschema:"originals (uploaded originals) or results (workflow results)"`
+	Kind        string  `json:"kind" jsonschema:"One of originals (uploaded originals), results (completed output of the workflow's final block), analysis (the ZIP produced by the document analysis block: auto-corrections applied, review edits not applied; included even while running or awaiting review once this run's analysis has finished)"`
 	DocumentIDs []int64 `json:"document_ids,omitempty" jsonschema:"document_ids to include directly (up to 50,000)"`
 	FolderIDs   []int64 `json:"folder_ids,omitempty" jsonschema:"Folder ids (up to 50,000). Each folder includes its subfolders"`
 	OutputDir   string  `json:"output_dir,omitempty" jsonschema:"Where to save the ZIP (default AIDF_OUTPUT_DIR). Files go in a new <uuid> subdirectory marked with a .aidf-result file; only marked subdirectories are deleted after AIDF_RESULT_TTL"`
@@ -33,7 +33,7 @@ type DownloadZipOutput struct {
 	Message       string `json:"message"`
 }
 
-// downloadZipHandler downloads the originals or results ZIP for a set of documents/folders and returns only its path.
+// downloadZipHandler downloads the originals, results or analysis ZIP for a set of documents/folders and returns only its path.
 // Folder ZIPs can be very large, so they are not extracted. The save location is output_dir/<uuid>/, the same as
 // parse_file results, so it falls under the existing TTL cleanup.
 func downloadZipHandler(client *api.Client, cfg *config.Config) opsHandler[DownloadZipInput, DownloadZipOutput] {
@@ -93,7 +93,7 @@ func downloadZipHandler(client *api.Client, cfg *config.Config) opsHandler[Downl
 func registerDownloadTools(server *mcp.Server, client *api.Client, cfg *config.Config, notice func() string) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "download_zip",
-		Description: "Downloads the originals (kind=originals) or workflow results (kind=results) of the selected documents/folders as a single ZIP and returns its local path. Folders include their subfolders. The ZIP is not extracted and content is not inlined. If the transfer exceeds timeout_seconds (default AIDF_ZIP_TIMEOUT), it is aborted with an error.",
+		Description: "Downloads the originals (kind=originals), completed workflow results (kind=results) or document analysis output (kind=analysis) of the selected documents/folders as a single ZIP and returns its local path. Folders include their subfolders. kind=analysis is the ZIP the document analysis block produced, as is (auto-corrections applied, review edits not applied, page images and .tex included); documents still running or awaiting review are included once this run's analysis has finished. results and analysis leave out documents without that output, and fail if every selected document is left out. The ZIP is not extracted and content is not inlined. If the transfer exceeds timeout_seconds (default AIDF_ZIP_TIMEOUT), it is aborted with an error.",
 	}, withUpdateNotice(downloadZipHandler(client, cfg), notice,
 		func(o *DownloadZipOutput, n string) { o.UpdateNotice = n }))
 }

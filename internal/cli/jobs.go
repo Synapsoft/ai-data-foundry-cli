@@ -496,23 +496,30 @@ func bindResult(fs *flag.FlagSet) func(context.Context, *call) error {
 func bindDownload(fs *flag.FlagSet) func(context.Context, *call) error {
 	dest := fs.String("dest", ".", "Directory for the ZIP")
 	originals := fs.Bool("originals", false, "Bundle the uploaded originals of --document/--folder documents into one ZIP")
-	results := fs.Bool("results", false, "Bundle the workflow results of --document/--folder documents into one ZIP")
+	results := fs.Bool("results", false, "Bundle the completed workflow results of --document/--folder documents into one ZIP")
+	analysis := fs.Bool("analysis", false, "Bundle the document analysis output (analysis block ZIP, review edits not applied) of --document/--folder documents into one ZIP")
 	var documents, folders idList
-	fs.Var(&documents, "document", "document_id list (comma-separated, repeatable). Use with --originals/--results")
-	fs.Var(&folders, "folder", "Folder id list (comma-separated, repeatable, includes subfolders). Use with --originals/--results")
+	fs.Var(&documents, "document", "document_id list (comma-separated, repeatable). Use with --originals/--results/--analysis")
+	fs.Var(&folders, "folder", "Folder id list (comma-separated, repeatable, includes subfolders). Use with --originals/--results/--analysis")
 	return func(ctx context.Context, c *call) error {
-		if *originals && *results {
-			return usageError("--originals and --results cannot be used together")
+		var kinds []string
+		if *originals {
+			kinds = append(kinds, string(api.ZipOriginals))
 		}
-		if *originals || *results {
-			kind := string(api.ZipResults)
-			if *originals {
-				kind = string(api.ZipOriginals)
-			}
-			return c.downloadBulk(ctx, kind, *dest, documents, folders)
+		if *results {
+			kinds = append(kinds, string(api.ZipResults))
+		}
+		if *analysis {
+			kinds = append(kinds, string(api.ZipAnalysis))
+		}
+		if len(kinds) > 1 {
+			return usageError("use only one of --originals, --results, --analysis")
+		}
+		if len(kinds) == 1 {
+			return c.downloadBulk(ctx, kinds[0], *dest, documents, folders)
 		}
 		if len(documents) > 0 || len(folders) > 0 {
-			return usageError("use --document/--folder with --originals or --results")
+			return usageError("use --document/--folder with one of --originals, --results, --analysis")
 		}
 		uuid, err := c.uuidArg()
 		if err != nil {
@@ -542,10 +549,10 @@ func bindDownload(fs *flag.FlagSet) func(context.Context, *call) error {
 	}
 }
 
-// downloadBulk saves the originals or results ZIP of a document/folder set to dest/<kind>.zip (atomically replacing any existing file).
+// downloadBulk saves the originals, results or analysis ZIP of a document/folder set to dest/<kind>.zip (atomically replacing any existing file).
 func (c *call) downloadBulk(ctx context.Context, kindName, dest string, documents, folders []int64) error {
 	if len(c.args) > 0 {
-		return usageError("--originals/--results take no positional args. Select with --document/--folder")
+		return usageError("--originals/--results/--analysis take no positional args. Select with --document/--folder")
 	}
 	if len(documents) == 0 && len(folders) == 0 {
 		return usageError("one of --document or --folder is required")

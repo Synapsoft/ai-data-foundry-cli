@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-// MaxZipIDs is the maximum number of IDs in one bulk original/result ZIP download request
+// MaxZipIDs is the maximum number of IDs in one bulk originals/results/analysis ZIP download request
 // (same value as ArrayMaxSize of AIDF DownloadZipDto). AIDF returns 400 beyond it, so it is checked up front.
 const MaxZipIDs = 50000
 
@@ -21,6 +21,10 @@ const (
 	ZipOriginals ZipKind = "originals"
 	// ZipResults is the bundle of workflow completed (CONVERTED) results (a zip-in-zip of per-document result ZIPs).
 	ZipResults ZipKind = "results"
+	// ZipAnalysis is the bundle of ZIPs produced by the document analysis block, as is: auto-corrections applied,
+	// review edits not applied, page images and .tex included. A document whose workflow is still running or
+	// awaiting review is included once this run's analysis has finished. The response is the same zip-in-zip as results.
+	ZipAnalysis ZipKind = "analysis"
 )
 
 // StopAllResult is the response of POST /jobs/stop-all.
@@ -61,7 +65,7 @@ func (c *Client) ResumeAll(ctx context.Context, projectID string) (*RunSelectedR
 	return &out, nil
 }
 
-// DownloadZipTo downloads the originals or results of a set of documents and folders as a single ZIP and streams it to w.
+// DownloadZipTo downloads the originals, results or analysis output of a set of documents and folders as a single ZIP and streams it to w.
 // The IDs go in the (JSON) body to avoid URL length limits. AIDF includes folders' descendants recursively.
 // The body is never loaded into memory, so large downloads use constant memory; if maxBytes>0 only that
 // many bytes are written and anything more is rejected with an error (maxBytes<=0 means no limit).
@@ -73,8 +77,10 @@ func (c *Client) DownloadZipTo(ctx context.Context, projectID string, kind ZipKi
 		suffix = "/documents/originals-zip"
 	case ZipResults:
 		suffix = "/documents/results-zip"
+	case ZipAnalysis:
+		suffix = "/documents/analysis-zip"
 	default:
-		return fmt.Errorf("unknown ZIP kind: %q (originals or results)", kind)
+		return fmt.Errorf("unknown ZIP kind: %q (one of originals, results, analysis)", kind)
 	}
 	if err := ValidateZipSelection(documentIDs, folderIDs); err != nil {
 		return err

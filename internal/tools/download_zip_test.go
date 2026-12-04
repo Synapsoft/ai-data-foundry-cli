@@ -90,6 +90,27 @@ func TestDownloadZipToolResultsKind(t *testing.T) {
 	}
 }
 
+func TestDownloadZipToolAnalysisKind(t *testing.T) {
+	f, client, cfg := opsFake(t, map[string]opsRoute{
+		route("POST", "/api/v1/projects/Abc123/documents/analysis-zip"): {body: "PK\x03\x04zip"},
+	})
+	cfg.MaxResultBytes = 1 << 20
+
+	_, out, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{
+		Kind:      "analysis",
+		FolderIDs: []int64{7},
+	})
+	if err != nil {
+		t.Fatalf("download_zip(analysis): %v", err)
+	}
+	if filepath.Base(out.ZipPath) != "analysis.zip" || out.Kind != "analysis" {
+		t.Errorf("result mismatch: path=%q kind=%q", out.ZipPath, out.Kind)
+	}
+	if f.seen(route("POST", "/api/v1/projects/Abc123/documents/analysis-zip")) == nil {
+		t.Error("the analysis-zip route was not called")
+	}
+}
+
 // A ZIP over the cap is aborted and leaves no partial file.
 func TestDownloadZipToolOversizeLeavesNoPartialFile(t *testing.T) {
 	_, client, cfg := opsFake(t, map[string]opsRoute{

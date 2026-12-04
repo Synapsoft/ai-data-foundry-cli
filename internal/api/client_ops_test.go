@@ -118,6 +118,42 @@ func TestDownloadZipToResultsUsesResultsRoute(t *testing.T) {
 	}
 }
 
+func TestDownloadZipToAnalysisUsesAnalysisRoute(t *testing.T) {
+	var got capture
+	c := jsonServer(t, &got, 0, `zip`)
+
+	var buf bytes.Buffer
+	if err := c.DownloadZipTo(context.Background(), "Abc123", ZipAnalysis, []int64{3}, nil, &buf, 0); err != nil {
+		t.Fatalf("DownloadZipTo: %v", err)
+	}
+	if got.method != http.MethodPost || got.path != "/api/v1/projects/Abc123/documents/analysis-zip" {
+		t.Errorf("request mismatch: %s %q", got.method, got.path)
+	}
+	if got.body != `{"documentIds":[3],"folderIds":[]}` {
+		t.Errorf("body mismatch: %s", got.body)
+	}
+}
+
+// An unknown kind is rejected without a request, and the message lists every kind that can be chosen.
+func TestDownloadZipToRejectsUnknownKind(t *testing.T) {
+	var got capture
+	c := jsonServer(t, &got, 0, `zip`)
+
+	var buf bytes.Buffer
+	err := c.DownloadZipTo(context.Background(), "Abc123", ZipKind("bogus"), []int64{1}, nil, &buf, 0)
+	if err == nil {
+		t.Fatal("expected an error for an unknown kind, got nil")
+	}
+	for _, k := range []string{"originals", "results", "analysis"} {
+		if !strings.Contains(err.Error(), k) {
+			t.Errorf("the message does not mention %s: %v", k, err)
+		}
+	}
+	if got.path != "" {
+		t.Errorf("no request should be sent: %q", got.path)
+	}
+}
+
 // Exceeding the limit is an error — it must fail clearly so the caller can clean up the partial file.
 func TestDownloadZipToExceedsCap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
