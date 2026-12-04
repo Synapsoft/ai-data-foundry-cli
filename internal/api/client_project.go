@@ -169,20 +169,19 @@ type projectText struct{ badRequest, forbidden, notFound string }
 
 const (
 	projectNotFoundText = "Project not found (404): the project does not exist or the API key user is not a member"
-	projectMemberText   = "No access to the project (403): check that the API key user is a member of the project"
 )
 
 var projectTexts = map[string]projectText{
-	opGetProject:           {forbidden: projectMemberText, notFound: projectNotFoundText},
+	opGetProject:           {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opCreateProject:        {badRequest: "Cannot create the project (400): check the name (required) and description length"},
 	opUpdateProject:        {badRequest: "Cannot change the project (400): check the name and description length", forbidden: "No permission to change the project (403): check that the API key user is an admin of the project", notFound: projectNotFoundText},
 	opCreateDefaultProject: {badRequest: "Cannot create the default project (400): check the name and description length"},
-	opProjectMembers:       {forbidden: projectMemberText, notFound: projectNotFoundText},
+	opProjectMembers:       {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opMemberSources:        {forbidden: "No permission to view ingestion source counts per member (403): the API key user needs member.manage on the project", notFound: projectNotFoundText},
-	opProjectRoles:         {forbidden: projectMemberText, notFound: projectNotFoundText},
+	opProjectRoles:         {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opProjectPermissions:   {forbidden: "No permission to view the permission list (403): the API key user needs role.manage on the project", notFound: projectNotFoundText},
-	opProjectAccess:        {forbidden: projectMemberText, notFound: projectNotFoundText},
-	opProjectInvitations:   {forbidden: projectMemberText, notFound: projectNotFoundText},
+	opProjectAccess:        {forbidden: projectForbidden, notFound: projectNotFoundText},
+	opProjectInvitations:   {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opAcceptInvitation:     {badRequest: "Cannot accept the invitation (400): it was already accepted or canceled, or it was not sent to the API key user", notFound: "Invitation not found (404): check the token"},
 }
 

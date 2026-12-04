@@ -28,7 +28,7 @@ const (
 
 const (
 	reviewReadForbidden  = "No permission to view the page (403): check that the API key user has data.access.all or data.access.category on the project and can access the document's folder and category"
-	reviewNotFound       = "Document or page not found (404): check that projectDocumentId is the PROJECT_DOCUMENT_ID from aidf documents and the page number is a PAGE from aidf review pages"
+	reviewNotFound       = "Document or page not found (404): check that the API key user is a member of the project, projectDocumentId is the PROJECT_DOCUMENT_ID from aidf documents, and the page number is a PAGE from aidf review pages"
 	reviewWriteForbidden = "Could not change the page (403): review is disabled for the document (reviewEnabled in aidf review pages), or the API key user is not assigned as the page's reviewer (draft, submit) or approver (approve, reject). Check assignments with aidf assign list"
 	reviewWriteBad       = "Not applied because the action is not allowed in the page's current state (400): check STATUS with aidf review page. Approve and reject only work on SUBMITTED pages"
 	reviewLockConflict   = "Not applied because the page was changed elsewhere first (409 lockVersion conflict): re-read STATUS and LOCK_VERSION with aidf review page, then run again"

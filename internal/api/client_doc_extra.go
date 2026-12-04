@@ -29,7 +29,7 @@ const (
 
 func init() {
 	routeTexts[opDocumentTrace] = routeText{
-		notFound:   "Document not found (404): check that projectDocumentId is a document id in the project (the ID in aidf documents) and that you can access the document's folder and category",
+		notFound:   "Project or document not found (404): check that the project exists and the API key user is a member, that projectDocumentId is a document id in the project (the ID in aidf documents), and that you can access the document's folder and category",
 		badGateway: "Could not fetch the run record (502): the trace is not stored yet or the log server is unreachable. Try again shortly",
 		codes: map[string]string{
 			CodeTraceNotAvailable:        "The document has never run, so there is no run record (404 TRACE_NOT_AVAILABLE)",

@@ -69,7 +69,7 @@ func TestDocExternalIDsInputErrors(t *testing.T) {
 func TestDocExternalIDsServerRejects(t *testing.T) {
 	f := newRouteFake(t, map[string]stubResponse{"PATCH " + extPath: {http.StatusNotFound, `{}`}})
 	r := runRoutes(t, f, "doc", "external-ids", "11", "--clear", "--json")
-	if e := jsonError(t, r.stderr); r.code != ExitError || !strings.Contains(e.Message, "Document not found") {
+	if e := jsonError(t, r.stderr); r.code != ExitError || !strings.Contains(e.Message, "projectDocumentId is not the project's document id") {
 		t.Errorf("exit=%d stderr=%q", r.code, r.stderr)
 	}
 }
