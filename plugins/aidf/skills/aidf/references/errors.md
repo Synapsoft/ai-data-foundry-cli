@@ -13,7 +13,7 @@ every item includes the structured error fields from top-level stderr.
 | 3 | Missing/invalid credentials | Stop calls; ask user to configure login outside chat |
 | 4 | Human review needed (parse, wait, result, download, flow test) | Report UUID/run and review step; do not poll indefinitely |
 | 5 | Timeout or output_pending | Continue by existing ID within a bounded budget |
-| 6 | Conflict: any server 409 (conflict, revision_conflict, flow_manual, …), category_exists, folder_not_empty, lock_conflict, default_project_exists | Nothing was changed; read the code and see the rows below |
+| 6 | Conflict: any server 409 (conflict, revision_conflict, flow_manual, …), category_exists, folder_not_empty, lock_conflict, default_project_exists, no_final_result | Nothing was changed; read the code and see the rows below |
 | 7 | server_unreachable: could not connect to AIDF | Stop calls; report the address and source; nothing reached the server |
 
 | Error or observation | Recovery |
@@ -27,6 +27,7 @@ every item includes the structured error fields from top-level stderr.
 | workflow_folder_missing | Admin configuration needed; an error.flow_id means a flow may already exist |
 | workflow_unavailable / transport failure | Retry reads within budget; inspect creation/start effects before retrying writes |
 | result/download not ready | status/wait the existing UUID, then retrieve |
+| no_final_result (or 409 NO_FINAL_RESULT from parse_file/check_result) | The workflow ends with a block that produces no result; waiting or rerunning cannot help. Tell the user to end the workflow with a block that produces a result |
 | test_run_failed / test_run_cancelled | Preserve run ID and inspect trace; do not automatically restart |
 | test_run_source_restricted | Existing source is restricted; use a user-authorized local copy if available |
 | output_pending | Retry the same output after waiting; preserve files already downloaded |

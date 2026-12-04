@@ -993,6 +993,8 @@ The `md` and `zip` file names of `aidf result` are `<uuid>.md` and `<uuid>.zip` 
 
 If results are not ready yet (export 409), `result` and `download` exit with code 1 and suggest `aidf wait`. If the document is waiting for review, they exit with `review_pending` (4), the same as `wait` and `parse`. `parse` waits.
 
+If the workflow ends with a block that produces no result, such as data input or file format detection, export answers 409 `NO_FINAL_RESULT`. Waiting or running again does not change this, so `result` and `download` exit with `no_final_result` (6) and `parse` reports that file as failed without waiting. End the workflow with a block that produces a result.
+
 ## State file
 
 A SQLite DB that remembers files submitted by `parse` and `submit`.
@@ -1063,7 +1065,7 @@ The key is sent only to `base_url`. A request follows a redirect only when the n
 | 3 | Authentication | No API key, AIDF 401 |
 | 4 | Review pending | Documents waiting for console review in `parse`, `wait`, `result`, or `download`, `review_pending` in `flow test` |
 | 5 | Timeout / not yet | Did not finish within `--timeout`, `flow output` result still uploading (`output_pending`). Running again later resolves it |
-| 6 | Conflict | Every server 409 is 6 (except `output_pending`, which resolves on retry and is 5). `category create` when a category with the same name exists (`category_exists`); use the existing key. `folder delete` when the folder is not empty (`folder_not_empty`). `review draft`, `submit`, `approve`, `reject` when the page changed after you read it (`lock_conflict`). `project create-default` when a default project already exists (`default_project_exists`). Any other 409 (`conflict`), such as a revision conflict or manual flow when applying a spec, pages already assigned, a batch job that already finished, or deleting a category in use |
+| 6 | Conflict | Every server 409 is 6 (except `output_pending`, which resolves on retry and is 5). `category create` when a category with the same name exists (`category_exists`); use the existing key. `folder delete` when the folder is not empty (`folder_not_empty`). `review draft`, `submit`, `approve`, `reject` when the page changed after you read it (`lock_conflict`). `project create-default` when a default project already exists (`default_project_exists`). `result` or `download` when the workflow produces no result (`no_final_result`). Any other 409 (`conflict`), such as a revision conflict or manual flow when applying a spec, pages already assigned, a batch job that already finished, or deleting a category in use |
 | 7 | Server unreachable | Connection refused, DNS failure, connection timeout (`server_unreachable`). The request never reached the server, so write commands were not applied either. See "Server unreachable" below |
 
 Exit codes of batch commands follow the order in "Batch exit codes" above.

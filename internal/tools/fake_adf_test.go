@@ -34,6 +34,7 @@ type fakeAIDF struct {
 
 	exportZip     []byte        // /export 200 body
 	export409Left int           // remaining times /export returns 409
+	export409Body string        // body of those 409 responses (empty: no body)
 	exportDelay   time.Duration // when >0, /export delays the body this long after the 200 headers (stall simulation)
 
 	// Observation counters and captures
@@ -135,6 +136,7 @@ func (f *fakeAIDF) handler() http.HandlerFunc {
 			if f.export409Left > 0 {
 				f.export409Left--
 				w.WriteHeader(http.StatusConflict)
+				_, _ = io.WriteString(w, f.export409Body)
 				return
 			}
 			w.Header().Set("Content-Type", "application/zip")
