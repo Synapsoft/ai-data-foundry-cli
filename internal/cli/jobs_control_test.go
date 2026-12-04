@@ -79,6 +79,23 @@ func TestDownloadOriginalsSavesZip(t *testing.T) {
 	}
 }
 
+func TestDownloadAnalysisSavesZip(t *testing.T) {
+	const analysisZipPath = "/api/v1/projects/P1/documents/analysis-zip"
+	f := newRouteFake(t, map[string]stubResponse{"POST " + analysisZipPath: {http.StatusOK, "PK\x03\x04zip-body"}})
+	dest := t.TempDir()
+	want := filepath.Join(dest, "analysis.zip")
+	r := runRoutes(t, f, "download", "--analysis", "--document", "4", "--folder", "9", "--dest", dest, "--json")
+	if r.code != ExitOK || strings.TrimSpace(r.stdout) != `{"kind":"analysis","path":"`+want+`","document_ids":[4],"folder_ids":[9]}` {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", r.code, r.stdout, r.stderr)
+	}
+	if b, _ := os.ReadFile(want); string(b) != "PK\x03\x04zip-body" {
+		t.Errorf("saved content: %q", b)
+	}
+	if s := f.seen(); len(s) != 1 || s[0] != "POST "+analysisZipPath+` {"documentIds":[4],"folderIds":[9]}` {
+		t.Errorf("request: %v", s)
+	}
+}
+
 func TestDownloadRejectsNonZipBody(t *testing.T) {
 	f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusOK, `{"dataAccessDenied":true}`}})
 	dest := t.TempDir()
@@ -91,10 +108,28 @@ func TestDownloadRejectsNonZipBody(t *testing.T) {
 	}
 }
 
+// A 204 (nothing to include) ends with api_error and points documents awaiting review to --analysis.
+func TestDownloadResultsNoContentExplains(t *testing.T) {
+	f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusNoContent, ``}})
+	dest := t.TempDir()
+	r := runRoutes(t, f, "download", "--results", "--document", "1", "--dest", dest, "--json")
+	if r.code != ExitError || errorCode(t, r.stderr) != "api_error" || !strings.Contains(r.stderr, "analysis") || strings.Contains(r.stderr, "non-ZIP response") {
+		t.Fatalf("exit=%d stderr=%q", r.code, r.stderr)
+	}
+	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+		t.Errorf("on failure no file should be left: %v", entries)
+	}
+}
+
 func TestDownloadBulkInputErrorsSendNothing(t *testing.T) {
 	f := newRouteFake(t, nil)
 	for _, args := range [][]string{
 		{"download", "--originals", "--results", "--document", "1"},
+		{"download", "--originals", "--analysis", "--document", "1"},
+		{"download", "--results", "--analysis", "--folder", "1"},
+		{"download", "--originals", "--results", "--analysis", "--folder", "1"},
+		{"download", "--analysis"},
+		{"download", "--analysis", "--document", "1", "11111111-1111-1111-1111-111111111111"},
 		{"download", "--document", "1"},
 		{"download", "--originals"},
 		{"download", "--originals", "--document", "1", "11111111-1111-1111-1111-111111111111"},

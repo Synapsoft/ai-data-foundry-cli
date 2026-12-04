@@ -93,7 +93,7 @@ aidf parse contract.pdf --dest out # full results under out/contract/ (with --ou
 | `aidf result <uuid>` | Fetches results into `--dest`. See "Result flattening" below. Prints created file paths on stdout. |
 | `aidf upload <file>` | Uploads only (no run). Prints `document_uuid` on stdout. |
 | `aidf download <uuid>` | Saves the result ZIP unextracted as `--dest/<uuid>.zip`. Prints the path on stdout. |
-| `aidf download (--originals \| --results) [--document <id,…>] [--folder <id,…>]` | Downloads originals (`--originals`) or results (`--results`) of several documents and folders as one ZIP at `--dest/originals.zip` or `--dest/results.zip`. Folders include subfolders. See "Documents and folders" below. Prints the path on stdout. |
+| `aidf download (--originals \| --results \| --analysis) [--document <id,…>] [--folder <id,…>]` | Downloads originals (`--originals`), completed results (`--results`) or analysis output (`--analysis`) of several documents and folders as one ZIP at `--dest/originals.zip`, `--dest/results.zip` or `--dest/analysis.zip`. Folders include subfolders. See "Documents and folders" below. Prints the path on stdout. |
 | `aidf documents` | Project documents. Default is a `PROJECT_DOCUMENT_ID DOCUMENT_ID DOCUMENT_UUID NAME FOLDER STATUS` table. Default scope is the root (documents not in any folder); `--recursive` includes subfolders. If there is a next page, prints the `--cursor` value to stderr. |
 | `aidf doc move <projectDocumentId>` | Moves a document to the `--folder` folder, or to the root if omitted. Prints `<projectDocumentId>`, tab, destination folder id (`root` for the root) on stdout. |
 | `aidf doc category <projectDocumentId> (<categoryKey> \| --clear)` | Changes a document's category, or clears it with `--clear`. Prints `<key>`, tab, `<name>` on stdout (empty with `--clear`). |
@@ -227,7 +227,7 @@ There are two config keys: `base_url` (an http(s) address) and `project` (a proj
 |---|---|---|---|
 | `--output all\|md\|json\|xml\|images\|zip` | `parse`, `result` | `all` | Output to extract. See "Result flattening" below |
 | `--dest <dir>` | `parse`, `result`, `download` | `.` | Where to put results. Created if missing |
-| `--originals`, `--results` | `download` | off | Instead of a document uuid, downloads originals or results of the scope chosen with `--document`/`--folder` as one ZIP. Only one of the two |
+| `--originals`, `--results`, `--analysis` | `download` | off | Instead of a document uuid, downloads originals, completed results or analysis output of the scope chosen with `--document`/`--folder` as one ZIP. Only one of the three |
 | `--document <id,…>` | `download` | none | `document_id` (`DOCUMENT_ID` in `aidf documents`). Comma-separated, repeatable |
 | `--folder <id,…>` | `download` | none | Folder id. Includes subfolders. Comma-separated, repeatable |
 | `--folder <id>` | `documents`, `doc move` | 0 (root) | Folder to list or move into. 0 is the root |
@@ -417,7 +417,8 @@ A document has three ids, and each command takes a different one. All three appe
 - If there is a next page, the `--cursor` value is printed to stderr. To conclude that a document is "missing" from the list, keep paging until `has_more` is `false`.
 - A `STATUS` of `-` means the document has not been run yet; filter those with `--status UPLOADED`.
 - `doc category` does not check separately whether the key exists in the project; it relies on the server response. An unknown key causes a server error. Check keys with `aidf category list`.
-- `download --originals|--results` calls `POST /projects/{id}/documents/originals-zip` or `results-zip`. Up to 50,000 ids per kind. If the body received is not a ZIP (a permission-denied response, a server error page), nothing is saved and it fails. A file with the same name is overwritten. The transfer timeout is `AIDF_ZIP_TIMEOUT` (default 30 minutes); exceeding it is `timeout` (5).
+- `download --originals|--results|--analysis` calls `POST /projects/{id}/documents/originals-zip`, `results-zip` or `analysis-zip`. Up to 50,000 ids per kind.
+- `--results` is the completed output of the workflow's final block, only for documents whose workflow has finished. Documents awaiting review have no completed output yet and are left out; get their pre-review output with `--analysis`. `--analysis` is the ZIP the document analysis block produced, as is: auto-corrections are applied, review edits are not, and page images and `.tex` files are included. Documents still running or awaiting review can be downloaded once this run's analysis has finished. Both are a ZIP of per-document ZIPs that keeps the folder paths, and documents without that output (for `--analysis`, also documents whose analysis in this run has not finished) are left out. If every selected document is left out, the server answers 204 with no body; no file is created and the command exits with `api_error` (1) saying there is nothing to download. For per-page results with review edits applied, use `doc pages-download`. If the body received is not a ZIP (a permission-denied response, a server error page), nothing is saved and it fails. A file with the same name is overwritten. The transfer timeout is `AIDF_ZIP_TIMEOUT` (default 30 minutes); exceeding it is `timeout` (5).
 - `folder create` and `folder create-path` create new folders even if one with the same name exists. Check with `aidf folder list` before creating.
 - `folder delete` checks first, because the server's folder delete (the same route the web file screen uses) removes every subfolder and the documents in them. If the id is not in the project's full folder list it ends with `folder_not_found`(2). It then counts every subfolder at all levels and the documents in the folder and those subfolders. Without `--recursive`, a non-empty folder ends with `folder_not_empty`(6) and nothing is deleted; the message suggests `doc move`, `doc delete --yes` or `--recursive`. With `--recursive` alone, it ends with `usage`(2), shows the counts and the exact `--confirm-subfolders`/`--confirm-documents` flags to rerun with. With those flags, it counts again and deletes only if the counts are the same; otherwise it ends with `confirm_count_mismatch`(2) and the new counts. Every refusal puts the current counts in `details.subfolders` and `details.documents`.
 - Deleted documents leave the project's lists, runs, review and downloads, as with `doc delete`. The original files stay on the server, but the CLI cannot restore them. Workflow runs already in progress are not stopped, so pause them first with `aidf jobs pause` if needed.
@@ -432,6 +433,7 @@ A document has three ids, and each command takes a different one. All three appe
 | 400 | `invalid_input` | 2 | The id, name, or path is invalid. |
 | 403 | `permission_denied` | 1 | Check that the API key user is a project admin. |
 | 404 | `api_error` | 1 | The document or folder does not exist. |
+| 204 (`download --originals\|--results\|--analysis`) | `api_error` | 1 | No selected document had that kind of output, so no file was created. For `--results`, documents awaiting review are left out; get their pre-review output with `--analysis`. |
 
 - `doc summary` is `GET /projects/{id}/documents/summary`. Without data access permission the server returns 200 `{dataAccessDenied:true}`; this is turned into `permission_denied` (1) so it does not look like an empty summary. For projects with many documents, the server reuses the same value for 60 seconds.
 - For `doc detail`, a missing document, a document in another project, and missing folder/category permission all return the same 404. The three cannot be told apart.
@@ -991,6 +993,8 @@ The `md` and `zip` file names of `aidf result` are `<uuid>.md` and `<uuid>.zip` 
 
 If results are not ready yet (export 409), `result` and `download` exit with code 1 and suggest `aidf wait`. If the document is waiting for review, they exit with `review_pending` (4), the same as `wait` and `parse`. `parse` waits.
 
+If the workflow ends with a block that produces no result, such as data input or file format detection, export answers 409 `NO_FINAL_RESULT`. Waiting or running again does not change this, so `result` and `download` exit with `no_final_result` (6) and `parse` reports that file as failed without waiting. End the workflow with a block that produces a result.
+
 ## State file
 
 A SQLite DB that remembers files submitted by `parse` and `submit`.
@@ -1061,7 +1065,7 @@ The key is sent only to `base_url`. A request follows a redirect only when the n
 | 3 | Authentication | No API key, AIDF 401 |
 | 4 | Review pending | Documents waiting for console review in `parse`, `wait`, `result`, or `download`, `review_pending` in `flow test` |
 | 5 | Timeout / not yet | Did not finish within `--timeout`, `flow output` result still uploading (`output_pending`). Running again later resolves it |
-| 6 | Conflict | Every server 409 is 6 (except `output_pending`, which resolves on retry and is 5). `category create` when a category with the same name exists (`category_exists`); use the existing key. `folder delete` when the folder is not empty (`folder_not_empty`). `review draft`, `submit`, `approve`, `reject` when the page changed after you read it (`lock_conflict`). `project create-default` when a default project already exists (`default_project_exists`). Any other 409 (`conflict`), such as a revision conflict or manual flow when applying a spec, pages already assigned, a batch job that already finished, or deleting a category in use |
+| 6 | Conflict | Every server 409 is 6 (except `output_pending`, which resolves on retry and is 5). `category create` when a category with the same name exists (`category_exists`); use the existing key. `folder delete` when the folder is not empty (`folder_not_empty`). `review draft`, `submit`, `approve`, `reject` when the page changed after you read it (`lock_conflict`). `project create-default` when a default project already exists (`default_project_exists`). `result` or `download` when the workflow produces no result (`no_final_result`). Any other 409 (`conflict`), such as a revision conflict or manual flow when applying a spec, pages already assigned, a batch job that already finished, or deleting a category in use |
 | 7 | Server unreachable | Connection refused, DNS failure, connection timeout (`server_unreachable`). The request never reached the server, so write commands were not applied either. See "Server unreachable" below |
 
 Exit codes of batch commands follow the order in "Batch exit codes" above.
@@ -1149,7 +1153,7 @@ aidf: cannot connect to the AIDF server (http://127.0.0.1:9, --base-url flag). C
 {"document_uuid":"1f0c…","path":"/home/me/out/1f0c….zip"}
 ```
 
-`aidf download --originals --document 42,43 --folder 7 --json`. With `--results`, `kind` is `results`.
+`aidf download --originals --document 42,43 --folder 7 --json`. With `--results` or `--analysis`, `kind` is `results` or `analysis`.
 
 ```json
 {"kind":"originals","path":"/home/me/out/originals.zip","document_ids":[42,43],"folder_ids":[7]}

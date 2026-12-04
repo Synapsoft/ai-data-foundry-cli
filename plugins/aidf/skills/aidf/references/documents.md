@@ -125,9 +125,19 @@ A document has three IDs; keep each in its role. `project_document_id` is for
   the folder changed and nothing was deleted; confirm the new counts first.
   Deleted documents behave as with `doc delete`; runs already in progress keep
   going unless paused first with `jobs pause`.
-- `download --originals|--results` saves one unexpanded ZIP as
-  `<dest>/originals.zip` or `<dest>/results.zip`, overwriting the same name.
-  Folders include their subfolders.
+- `download --originals|--results|--analysis` saves one unexpanded ZIP as
+  `<dest>/originals.zip`, `<dest>/results.zip`, or `<dest>/analysis.zip`,
+  overwriting the same name. Folders include their subfolders.
+- `--results` is the output of the workflow's final block, only for documents
+  whose workflow has finished; review-pending documents are left out (use
+  `--analysis` for their pre-review output). `--analysis` is the
+  document-analysis block's ZIP as produced: auto-corrections applied, review
+  edits not applied, page images and `.tex` included. It is available for
+  running or review-pending documents once this run's analysis has finished.
+  Documents without that output are left out; if all are left out the command
+  fails with `api_error` (exit 1) saying there is nothing to download, and no
+  file is saved. For per-page results with review edits, use
+  `doc pages-download`.
 - `jobs stop-all --yes` stops queued and running documents and turns off
   auto-run. `jobs resume-all --yes` turns auto-run on and sends unprocessed
   documents; `sent_count: 0` may mean nothing was pending or no active flow.

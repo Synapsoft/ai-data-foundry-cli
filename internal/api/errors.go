@@ -112,6 +112,9 @@ const (
 	CodeRevisionRequired = "REVISION_REQUIRED"
 	// 403 reason of starting a test run. The chosen document is in a folder with restricted visibility.
 	CodeTestRunSourceRestricted = "TEST_RUN_SOURCE_RESTRICTED"
+	// 409 reason of export. The workflow ends with a block that produces no result (such as data input or file format
+	// detection), so waiting or running again never produces one. Unlike NOT_EXPORTABLE it is not a polling signal.
+	CodeNoFinalResult = "NO_FINAL_RESULT"
 )
 
 // Body values are accepted only in these shapes, so server body text is never copied into messages.
@@ -231,6 +234,10 @@ func classifyHTTPError(op string, status int, body []byte) error {
 		}
 	case CodeInsufficientCredit:
 		e.Message = "Not enough credits, so nothing was analyzed (402 INSUFFICIENT_CREDIT). Top up credits and run again"
+	case CodeNoFinalResult:
+		// The export route sets NotExportable on every 409. This one never clears, so the polling loop must stop.
+		e.NotExportable = false
+		e.Message = "The workflow ends with a block that produces no result, such as data input or file format detection, so there is nothing to export (409 NO_FINAL_RESULT). Waiting or running again will not change this; end the workflow with a block that produces a result"
 	case CodeTestRunSourceRestricted:
 		e.Message = "The chosen document is in a folder with restricted visibility, so it cannot be test-run (403 TEST_RUN_SOURCE_RESTRICTED). Nothing was created. Upload that file directly to test it"
 	}
