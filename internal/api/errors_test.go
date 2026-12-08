@@ -260,6 +260,9 @@ func TestProjectRoutesNotFoundSuggestsMembershipForbiddenSuggestsPermission(t *t
 	if checked < 50 {
 		t.Errorf("only %d project routes checked", checked)
 	}
+	if m := message("POST /projects/{id}/documents/upload", http.StatusForbidden); !strings.Contains(m, "project admin") {
+		t.Errorf("upload 403 lost the admin hint: %q", m)
+	}
 	if m := message("GET /external/documents/{uuid}/status", http.StatusNotFound); m != "Document not found (404)" {
 		t.Errorf("non-project route 404 changed: %q", m)
 	}

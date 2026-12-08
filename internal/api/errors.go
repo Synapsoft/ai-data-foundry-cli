@@ -544,7 +544,7 @@ func statusError(op string, status int) *APIError {
 	case status == http.StatusUnauthorized: // 401
 		return &APIError{Status: status, Op: op, Message: "AIDF authentication failed (401): check the API key"}
 	case status == http.StatusForbidden && projectScoped(op): // 403
-		return &APIError{Status: status, Op: op, Message: "AIDF permission denied (403): check the API key user's permissions on the project"}
+		return &APIError{Status: status, Op: op, Message: "AIDF permission denied (403): the API key user lacks the required permission on the project (uploads and other admin actions need a project admin)"}
 	case status == http.StatusForbidden: // 403
 		return &APIError{Status: status, Op: op, Message: "AIDF permission denied (403): check that the API key user is an admin of the target project"}
 	case status == http.StatusNotFound && projectScoped(op): // 404
