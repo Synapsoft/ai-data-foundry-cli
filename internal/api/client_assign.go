@@ -20,7 +20,7 @@ const (
 	assignForbidden = "Not assigned (403): the API key user must be a project admin (check with aidf project access). " +
 		"If you are an admin, check that review is enabled for the document and the assignee can access its folder and category (check with aidf review assignees)"
 	assignBadRequest = "Invalid assignment request (400): the reviewer and approver must be different people"
-	assignNotFound   = "Not assigned (404): the document or page does not exist, or the assignee is not a project member (check with aidf project members)"
+	assignNotFound   = "Not assigned (404): the document or page does not exist, the assignee is not a project member (check with aidf project members), or the API key user is not a member of the project"
 )
 
 func init() {
@@ -36,7 +36,7 @@ func init() {
 	routeTexts[opUpdateAssignments] = routeText{
 		badRequest: assignBadRequest,
 		forbidden:  assignForbidden,
-		notFound:   "Not changed (404): the document or page does not exist, some pages have no assignment (assign them first with aidf assign set), or the assignee is not a project member.",
+		notFound:   "Not changed (404): the document or page does not exist, some pages have no assignment (assign them first with aidf assign set), the assignee is not a project member, or the API key user is not a member of the project.",
 	}
 	routeTexts[opReplaceAssignment] = routeText{badRequest: assignBadRequest, forbidden: assignForbidden, notFound: assignNotFound}
 	routeTexts[opApplyAssignments] = routeText{badRequest: assignBadRequest, forbidden: assignForbidden, notFound: assignNotFound}

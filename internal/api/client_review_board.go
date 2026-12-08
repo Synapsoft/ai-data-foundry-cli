@@ -25,7 +25,7 @@ func init() {
 	routeTexts[opReviewAssignees] = routeText{notFound: "Document not found (404): check that projectDocumentId is a document id in the project and the API key user is a project member"}
 	routeTexts[opReviewSettings] = routeText{
 		forbidden: "No permission to change the approval step (403): only project admins can change it. Check permissions with aidf project access",
-		notFound:  "Document not found (404): check that projectDocumentId is a document id in the project",
+		notFound:  "Document not found (404): check that projectDocumentId is a document id in the project and the API key user is a project member",
 	}
 }
 

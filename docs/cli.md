@@ -729,8 +729,8 @@ Manages user ontologies used for knowledge graph extraction through `/api/v1/pro
 |---|---|---|---|
 | 400 (`create`) | `invalid_input` | 2 | Check that the definition has `name` and has no keys outside the contract or values of the wrong shape. |
 | 401 | `auth` | 3 | Check the API key. |
-| 403 | `permission_denied` | 1 | Check that you are a project member. |
-| 404 | `api_error` | 1 | The project or draft does not exist, or an id is not an item of that draft. Check `ITEM_ID` with `aidf ontology get`. |
+| 403 | `permission_denied` | 1 | The API key user is a project member but lacks the required permission. Check with `aidf project access`. |
+| 404 | `api_error` | 1 | The project or draft does not exist, the API key user is not a member of that project, or an id is not an item of that draft. Check `ITEM_ID` with `aidf ontology get`. |
 
 ## jobs pause, jobs get, jobs status
 
@@ -885,7 +885,7 @@ Manages the project itself and its members, roles, and invitations through `/api
 | 400 (`accept-invite`) | `invalid_input` | 2 | The invitation was already accepted or cancelled, or it was not sent to the API key user. |
 | 400 | `invalid_input` | 2 | Check the name and description lengths. |
 | 401 | `auth` | 3 | Check the API key. |
-| 403 | `permission_denied` | 1 | `update` needs admin, `member-sources` needs `member.manage`, and `permissions` needs `role.manage`. Otherwise, check that you are a project member. |
+| 403 | `permission_denied` | 1 | `update` needs admin, `member-sources` needs `member.manage`, and `permissions` needs `role.manage`. Otherwise, the API key user is a member but lacks the required permission (check with `aidf project access`). |
 | 404 | `api_error` | 1 | The project does not exist or you are not a member. For `accept-invite`, the token is wrong. |
 
 ## whoami, credits
@@ -913,8 +913,8 @@ Shows knowledge graph extraction run history through `/api/v1/projects/{id}/kg-r
 |---|---|---|---|
 | 400 | `invalid_input` | 2 | Check `--limit` and `--offset`. |
 | 401 | `auth` | 3 | Check the API key. |
-| 403 | `permission_denied` | 1 | Check that you are a project member. |
-| 404 | `api_error` | 1 | The project or run does not exist. Check `RUN_ID` with `aidf kg runs`. |
+| 403 | `permission_denied` | 1 | The API key user is a project member but lacks the required permission. Check with `aidf project access`. |
+| 404 | `api_error` | 1 | The project or run does not exist, or the API key user is not a member of that project. Check `RUN_ID` with `aidf kg runs`. |
 
 ## webhook
 

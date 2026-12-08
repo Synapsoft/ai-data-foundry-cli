@@ -152,7 +152,7 @@ func TestDocumentTraceErrorText(t *testing.T) {
 		retryable bool
 	}{
 		{404, `{"code":"TRACE_NOT_AVAILABLE","message":"x"}`, "has never run", false},
-		{404, `{"code":"DOCUMENT_NOT_FOUND","message":"x"}`, "Document not found (404): check that projectDocumentId", false},
+		{404, `{"code":"DOCUMENT_NOT_FOUND","message":"x"}`, "Project or document not found (404): check that the project exists and the API key user is a member, that projectDocumentId", false},
 		{502, `{"code":"TRACE_NOT_READY","message":"x"}`, "not stored on the log server yet", true},
 		{502, `{"code":"TRACE_UPSTREAM_UNAVAILABLE","message":"x"}`, "log server is unreachable", true},
 		{502, `{}`, "again shortly", true},
@@ -220,5 +220,53 @@ func TestRedactServer(t *testing.T) {
 	none.RedactServer([]string{"x"})
 	if none.ServerMessage != "" {
 		t.Errorf("error without a reason: %q", none.ServerMessage)
+	}
+}
+
+// Under /projects/{id} the server answers a missing project, a non-member and a malformed id with the same 404, and 403
+// only for a member who lacks permission. Every project route, with or without its own message, must say so.
+func TestProjectRoutesNotFoundSuggestsMembershipForbiddenSuggestsPermission(t *testing.T) {
+	ops := []string{"GET /projects/{id}/folders", "POST /projects/{id}/documents/upload"}
+	for _, table := range []map[string]routeText{routeTexts, workflowRoutes} {
+		for op := range table {
+			ops = append(ops, op)
+		}
+	}
+	for _, table := range []map[string]projectText{projectTexts, accountTexts} {
+		for op := range table {
+			ops = append(ops, op)
+		}
+	}
+	message := func(op string, status int) string {
+		var ae *APIError
+		if !errors.As(projectError(classifyHTTPError(op, status, nil)), &ae) {
+			t.Fatalf("%s %d: not an APIError", op, status)
+		}
+		return ae.Message
+	}
+	checked := 0
+	for _, op := range ops {
+		if !projectScoped(op) {
+			continue
+		}
+		checked++
+		if m := message(op, http.StatusNotFound); !strings.Contains(m, "member") {
+			t.Errorf("%s 404 does not mention membership: %q", op, m)
+		}
+		if m := message(op, http.StatusForbidden); strings.Contains(m, "is a member") {
+			t.Errorf("%s 403 suggests checking membership: %q", op, m)
+		}
+	}
+	if checked < 50 {
+		t.Errorf("only %d project routes checked", checked)
+	}
+	if m := message("POST /projects/{id}/documents/upload", http.StatusForbidden); !strings.Contains(m, "project admin") {
+		t.Errorf("upload 403 lost the admin hint: %q", m)
+	}
+	if m := message("GET /external/documents/{uuid}/status", http.StatusNotFound); m != "Document not found (404)" {
+		t.Errorf("non-project route 404 changed: %q", m)
+	}
+	if m := message("POST /docu-analyzer/status", http.StatusForbidden); !strings.Contains(m, "admin of the target project") {
+		t.Errorf("non-project route 403 changed: %q", m)
 	}
 }

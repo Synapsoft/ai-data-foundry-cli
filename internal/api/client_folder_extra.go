@@ -15,15 +15,15 @@ const (
 	opFolderVisibility    = "PATCH /projects/{id}/folders/{folderId}/visibility"
 )
 
-const folderNotInProject = "The folder is not in the project (404): check the folderId with aidf folder tree"
+const folderNotInProject = "The folder is not in the project or the API key user is not a member of the project (404): check the folderId with aidf folder tree"
 
 // A 404 on folder routes means the folder or project was not found, not a document.
 func init() {
 	routeTexts[opRenameFolder] = routeText{notFound: folderNotInProject}
 	routeTexts[opInheritedVisibility] = routeText{notFound: folderNotInProject}
-	routeTexts[opFolderAccess] = routeText{notFound: "Project not found (404)"}
+	routeTexts[opFolderAccess] = routeText{notFound: projectNotFoundText}
 	routeTexts[opFolderVisibility] = routeText{
-		notFound: "The folder is not in the project or some --grant users are not project members (404): check with aidf folder tree and aidf project members",
+		notFound: "The folder is not in the project, some --grant users are not project members, or the API key user is not a member of the project (404): check with aidf folder tree and aidf project members",
 	}
 }
 
