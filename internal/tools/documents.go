@@ -164,7 +164,7 @@ type SkippedDocument struct {
 // RunDocumentsOutput is the run_documents result. Lists are capped at 100.
 type RunDocumentsOutput struct {
 	Common
-	SentCount             int               `json:"sent_count" jsonschema:"Number of documents sent to the workflow"`
+	SentCount             int               `json:"sent_count" jsonschema:"Number of documents AIDF accepted for the run (moved to the queue). Newer AIDF starts the workflow after responding, so a document the workflow refuses still counts here and becomes FAILED shortly afterwards"`
 	DispatchedDocumentIDs []int64           `json:"dispatched_document_ids,omitempty" jsonschema:"document_ids of the sent documents (up to 100)"`
 	Truncated             bool              `json:"truncated,omitempty" jsonschema:"true if dispatched_document_ids was cut to 100"`
 	Skipped               []SkippedDocument `json:"skipped,omitempty" jsonschema:"Documents not sent in document_uuids mode (up to 100). Folder mode gives only skipped_counts"`
@@ -308,18 +308,14 @@ func runDocumentsHandler(client *api.Client, cfg *config.Config) opsHandler[RunD
 		}
 		skippedShown, skippedTotal, skippedTruncated := capItems(skipped)
 
-		msgs := []string{fmt.Sprintf("Sent %d document(s) to the workflow.", res.SentCount)}
+		msgs := []string{fmt.Sprintf("AIDF accepted %d document(s) for the workflow run.", res.SentCount)}
 		if res.SentCount == 0 {
-			msgs[0] = "No documents were sent."
+			msgs[0] = "No documents were accepted for the run."
 			if len(res.DispatchedDocumentIDs) == 0 && len(res.SkippedCounts) == 0 {
 				msgs = append(msgs, "No documents need to run.")
 			}
 		}
-		// dispatched are documents moved to PENDING; sent is how many of them the workflow accepted.
-		// The difference is documents AIDF closed as FAILED right away because the request was refused (for example, Langflow not running; observed locally).
-		if rejected := len(res.DispatchedDocumentIDs) - res.SentCount; rejected > 0 {
-			msgs = append(msgs, fmt.Sprintf("%d document(s) were marked FAILED by AIDF because the workflow did not accept the run request. Check the Langflow connection and the flow status.", rejected))
-		}
+		msgs = append(msgs, rejectionNotes(len(res.DispatchedDocumentIDs), res.SentCount)...)
 		if summary := skipSummary(res.SkippedCounts); summary != "" {
 			msgs = append(msgs, "Skipped: "+summary+".")
 		}
@@ -361,6 +357,21 @@ func runDocumentsHandler(client *api.Client, cfg *config.Config) opsHandler[RunD
 			Message:               strings.Join(msgs, " "),
 		}, nil
 	}
+}
+
+// rejectionNotes explains documents the workflow refused to start. dispatched are documents moved to PENDING.
+// Older AIDF triggered the workflow before responding and counted only the runs it accepted in sentCount, so the
+// difference is documents it already closed as FAILED (for example, Langflow not running). Newer AIDF responds once the
+// documents are queued and triggers afterwards, so sentCount equals dispatched and refusals show up later as FAILED.
+// The response shape is the same for both, so a gap proves an older server; without one, the refusal may still come.
+func rejectionNotes(dispatched, sent int) []string {
+	if rejected := dispatched - sent; rejected > 0 {
+		return []string{fmt.Sprintf("%d document(s) were marked FAILED by AIDF because the workflow did not accept the run request. Check the Langflow connection and the flow status.", rejected)}
+	}
+	if sent == 0 {
+		return nil
+	}
+	return []string{"Accepted documents start in the background; any the workflow refuses to start become FAILED shortly afterwards. Check with list_documents(flow_status=[\"FAILED\"]) and see flow_error_message for the cause."}
 }
 
 // registerDocumentTools registers the document list and selective run tools.

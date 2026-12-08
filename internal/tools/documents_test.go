@@ -362,6 +362,52 @@ func TestRunDocumentsReportsRejectedTriggers(t *testing.T) {
 	}
 }
 
+// Newer AIDF responds once documents are queued and triggers the workflow afterwards, so sentCount equals the
+// dispatched count even when the workflow later refuses some. Older AIDF counted only accepted runs in sentCount.
+// The same response shape covers both, so the message must be right for either.
+func TestRunDocumentsRejectionNotesOldAndNewServer(t *testing.T) {
+	const queuedLater = "become FAILED shortly afterwards"
+	const rejectedNow = "were marked FAILED by AIDF because the workflow did not accept"
+	cases := []struct {
+		name      string
+		body      string
+		headline  string
+		want      []string
+		forbidden []string
+	}{
+		{"new server accepted", `{"sentCount":2,"dispatchedDocumentIds":[42,43],"skipped":[],"skippedCounts":{},"limitReached":false}`,
+			"AIDF accepted 2 document(s) for the workflow run.", []string{queuedLater, `flow_status=["FAILED"]`, "flow_error_message"}, []string{rejectedNow}},
+		{"old server partly rejected", `{"sentCount":1,"dispatchedDocumentIds":[42,43],"skipped":[],"skippedCounts":{},"limitReached":false}`,
+			"AIDF accepted 1 document(s) for the workflow run.", []string{"1 document(s) " + rejectedNow}, []string{queuedLater}},
+		{"old server all rejected", `{"sentCount":0,"dispatchedDocumentIds":[42,43],"skipped":[],"skippedCounts":{},"limitReached":false}`,
+			"No documents were accepted for the run.", []string{"2 document(s) " + rejectedNow}, []string{queuedLater, "No documents need to run"}},
+		{"nothing to run", `{"sentCount":0,"dispatchedDocumentIds":[],"skipped":[],"skippedCounts":{},"limitReached":false}`,
+			"No documents were accepted for the run.", []string{"No documents need to run"}, []string{queuedLater, rejectedNow}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, call := runFake(t, tc.body)
+			out, err := call(RunDocumentsInput{DocumentUUIDs: []string{docUUIDA, docUUIDB}})
+			if err != nil {
+				t.Fatalf("run_documents: %v", err)
+			}
+			if !strings.HasPrefix(out.Message, tc.headline) {
+				t.Errorf("headline mismatch: want prefix %q, got %q", tc.headline, out.Message)
+			}
+			for _, s := range tc.want {
+				if !strings.Contains(out.Message, s) {
+					t.Errorf("message lacks %q: %q", s, out.Message)
+				}
+			}
+			for _, s := range tc.forbidden {
+				if strings.Contains(out.Message, s) {
+					t.Errorf("message must not contain %q: %q", s, out.Message)
+				}
+			}
+		})
+	}
+}
+
 // Older servers reject unknown fields (documentUuids, folderId, limit) with 400 (observed locally).
 func TestRunDocumentsOldServer400NamesServerVersion(t *testing.T) {
 	f, call := runFake(t, `{"message":["property documentUuids should not exist"],"error":"Bad Request","statusCode":400}`)
