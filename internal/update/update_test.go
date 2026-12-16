@@ -4,9 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 )
 
 func TestNewer(t *testing.T) {
@@ -47,13 +50,31 @@ func waitNotice(t *testing.T, c *Checker) string {
 	return c.Notice()
 }
 
+// The release check sends the same User-Agent as AIDF requests, with the caller's surface.
+func TestFetchSendsUserAgent(t *testing.T) {
+	for _, surface := range []string{useragent.CLI, useragent.MCP} {
+		var got string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.Header.Get("User-Agent")
+			w.Write([]byte(`{"version": "0.9.0"}`))
+		}))
+		if _, err := New("1.2.3", srv.URL, useragent.String("1.2.3", surface)).Fetch(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if want := "aidf/1.2.3 (" + runtime.GOOS + "/" + runtime.GOARCH + "; " + surface + ")"; got != want {
+			t.Errorf("User-Agent = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestCheckerNoticeOnce(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`{"version": "0.9.0"}`))
 	}))
 	defer srv.Close()
 
-	c := New("0.2.1", srv.URL)
+	c := New("0.2.1", srv.URL, "")
 	c.Start(context.Background())
 
 	notice := waitNotice(t, c)
@@ -71,7 +92,7 @@ func TestCheckerNoUpdate(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := New("0.2.1", srv.URL)
+	c := New("0.2.1", srv.URL, "")
 	c.check(context.Background()) // synchronous call guarantees completion
 	if v := c.Notice(); v != "" {
 		t.Fatalf("notice present for the same version: %q", v)
@@ -86,7 +107,7 @@ func TestCheckerDevSkips(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := New("dev", srv.URL)
+	c := New("dev", srv.URL, "")
 	c.Start(context.Background())
 	time.Sleep(50 * time.Millisecond)
 	if called {
@@ -103,7 +124,7 @@ func TestCheckerServerErrorSilent(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := New("0.2.1", srv.URL)
+	c := New("0.2.1", srv.URL, "")
 	c.check(context.Background())
 	if v := c.Notice(); v != "" {
 		t.Fatalf("notice present despite a server error: %q", v)

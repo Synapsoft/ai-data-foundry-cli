@@ -56,7 +56,8 @@ func (m Manifest) Asset() (string, string, error) {
 }
 
 // Install verifies the release asset and replaces the current binary.
-func Install(ctx context.Context, m Manifest) error {
+// userAgent (from useragent.String) is sent with the download request.
+func Install(ctx context.Context, m Manifest, userAgent string) error {
 	url, checksum, err := m.Asset()
 	if err != nil {
 		return err
@@ -73,14 +74,15 @@ func Install(ctx context.Context, m Manifest) error {
 	if runtime.GOOS == "windows" {
 		binary = "aidf.exe"
 	}
-	return install(ctx, dest, url, checksum, binary)
+	return install(ctx, dest, url, checksum, binary, userAgent)
 }
 
-func install(ctx context.Context, dest, url, checksum, binary string) error {
+func install(ctx context.Context, dest, url, checksum, binary, userAgent string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
+	setUserAgent(req, userAgent)
 	client := &http.Client{Timeout: 2 * time.Minute}
 	resp, err := client.Do(req)
 	if err != nil {

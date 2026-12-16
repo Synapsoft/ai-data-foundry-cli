@@ -11,7 +11,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 )
 
 func TestInstallVerifiesArchiveBeforeReplacingBinary(t *testing.T) {
@@ -35,7 +38,9 @@ func TestInstallVerifiesArchiveBeforeReplacingBinary(t *testing.T) {
 	if err := gz.Close(); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var userAgents []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		userAgents = append(userAgents, r.Header.Get("User-Agent"))
 		w.Write(body.Bytes())
 	}))
 	defer server.Close()
@@ -51,14 +56,25 @@ func TestInstallVerifiesArchiveBeforeReplacingBinary(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	if err := install(ctx, dest, server.URL, fmt.Sprintf("%064d", 0), "aidf"); err == nil {
+	ua := useragent.String("1.2.3", useragent.CLI)
+	if err := install(ctx, dest, server.URL, fmt.Sprintf("%064d", 0), "aidf", ua); err == nil {
 		t.Fatal("install accepted a mismatched checksum")
 	}
 	checkBinary("previous binary")
-	if err := install(ctx, dest, server.URL, fmt.Sprintf("%x", sha256.Sum256(body.Bytes())), "aidf"); err != nil {
+	if err := install(ctx, dest, server.URL, fmt.Sprintf("%x", sha256.Sum256(body.Bytes())), "aidf", ua); err != nil {
 		t.Fatal(err)
 	}
 	checkBinary("verified binary")
+	// The binary download sends the same User-Agent as AIDF requests.
+	want := "aidf/1.2.3 (" + runtime.GOOS + "/" + runtime.GOARCH + "; cli)"
+	for _, got := range userAgents {
+		if got != want {
+			t.Errorf("download User-Agent = %q, want %q", got, want)
+		}
+	}
+	if len(userAgents) != 2 {
+		t.Errorf("downloads = %d, want 2", len(userAgents))
+	}
 }
 
 func TestManifestWithRetiredAssetsCannotUpdateCLI(t *testing.T) {

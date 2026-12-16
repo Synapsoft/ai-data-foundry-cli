@@ -5,9 +5,9 @@ import (
 	"errors"
 	"io"
 
-	"github.com/Synapsoft/ai-data-foundry-cli/internal/api"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/tools"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/update"
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -17,9 +17,10 @@ func runMCP(ctx context.Context, c *call) error {
 	if err != nil {
 		return err
 	}
-	client.SetUserAgent(api.UserAgent(c.app.Version, "mcp"))
+	ua := useragent.String(c.app.Version, useragent.MCP)
+	client.SetUserAgent(ua)
 
-	checker := update.New(c.app.Version, "")
+	checker := update.New(c.app.Version, "", ua)
 	if cfg.UpdateCheck {
 		checker.Start(ctx)
 	}

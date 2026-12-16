@@ -1354,3 +1354,4 @@ If a breaking change is needed, `schema_version` and the major version go up. `m
 ## User-Agent
 
 Every request sends `User-Agent: aidf/<version> (<os>/<arch>; cli)`. Requests from the `aidf mcp` server end with `; mcp)`.
+This includes the release check (`latest.json`) and the binary download from the distribution mirror, not only requests to AIDF.
