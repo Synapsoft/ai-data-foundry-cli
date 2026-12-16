@@ -18,7 +18,6 @@ import (
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/api"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/config"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/credentials"
-	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 )
 
 // SchemaVersion is the version of the --json output shape. Bump it only on breaking shape changes.
@@ -386,7 +385,7 @@ func (c *call) config() (*config.Config, error) {
 
 func (c *call) newClient(cfg *config.Config, key string) *api.Client {
 	cl := api.New(cfg.BaseURL, key, cfg.HTTPTimeout, cfg.InsecureSkipVerify)
-	cl.SetUserAgent(useragent.String(c.app.Version, useragent.CLI))
+	cl.SetUserAgent(c.userAgent())
 	cl.SetBaseURLSource(cfg.BaseURLSource)
 	return cl
 }

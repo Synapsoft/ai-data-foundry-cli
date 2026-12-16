@@ -121,7 +121,7 @@ func bindUpdate(fs *flag.FlagSet) func(context.Context, *call) error {
 	}
 }
 
-// userAgent is the User-Agent for CLI requests to the distribution mirror, the same one AIDF requests send.
+// userAgent is the User-Agent for every CLI request: AIDF REST calls and the distribution mirror.
 func (c *call) userAgent() string { return useragent.String(c.app.Version, useragent.CLI) }
 
 func updateAvailable(latest, current string) bool {
@@ -151,7 +151,7 @@ func (c *call) checkUpdate(ctx context.Context) {
 			latest = strings.TrimSpace(string(data))
 		}
 	} else {
-		m, err := update.New(c.app.Version, "", c.userAgent()).Fetch(ctx)
+		m, err := update.New(c.app.Version, manifestURL, c.userAgent()).Fetch(ctx)
 		if err == nil {
 			if _, _, err := m.Asset(); err == nil {
 				latest = strings.TrimPrefix(m.Version, "v")

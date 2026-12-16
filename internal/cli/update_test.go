@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -37,6 +39,40 @@ func TestUpdateWhenMirrorIsOlder(t *testing.T) {
 		// With nothing to download, it says the plugin was not changed.
 		if slices.Contains(args, "--with-plugin") && !strings.Contains(stderr.String(), "The plugin was not changed") {
 			t.Errorf("%v stderr: %s", args, &stderr)
+		}
+	}
+}
+
+// aidf update and the automatic daily check send the CLI User-Agent to the mirror, like AIDF requests.
+func TestReleaseChecksSendCLIUserAgent(t *testing.T) {
+	t.Setenv("AIDF_UPDATE_CHECK", "true")
+	var mu sync.Mutex
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, r.Header.Get("User-Agent"))
+		mu.Unlock()
+		_, _ = w.Write([]byte(`{"version":"0.2.2","baseUrl":"https://synapfoundry.ai/static/mcp/v0.2.2/","assets":[]}`))
+	}))
+	defer srv.Close()
+	manifestURL = srv.URL
+	defer func() { manifestURL = "" }()
+	for _, args := range [][]string{{"update", "--check"}, {"config", "list"}} {
+		var stdout, stderr bytes.Buffer
+		app := App{Version: "1.2.3", ConfigDir: t.TempDir(), AutoUpdateCheck: true, Stdout: &stdout, Stderr: &stderr}
+		if code := app.Run(context.Background(), args); code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr: %s", args, code, &stderr)
+		}
+	}
+	want := "aidf/1.2.3 (" + runtime.GOOS + "/" + runtime.GOARCH + "; cli)"
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) != 2 {
+		t.Fatalf("manifest requests = %d, want 2", len(seen))
+	}
+	for _, got := range seen {
+		if got != want {
+			t.Errorf("User-Agent = %q, want %q", got, want)
 		}
 	}
 }
