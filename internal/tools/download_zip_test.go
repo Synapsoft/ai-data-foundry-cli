@@ -94,9 +94,7 @@ func TestDownloadZipToolResultsKind(t *testing.T) {
 }
 
 func TestDownloadZipToolAnalysisKind(t *testing.T) {
-	f, client, cfg := opsFake(t, map[string]opsRoute{
-		route("POST", "/api/v1/projects/Abc123/documents/analysis-zip"): {body: "PK\x03\x04zip"},
-	})
+	f, client, cfg := opsFake(t, ticketRoutes("analysis", opsRoute{body: "PK\x03\x04zip", contentType: "application/zip"}))
 	cfg.MaxResultBytes = 1 << 20
 
 	_, out, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{
@@ -109,8 +107,51 @@ func TestDownloadZipToolAnalysisKind(t *testing.T) {
 	if filepath.Base(out.ZipPath) != "analysis.zip" || out.Kind != "analysis" {
 		t.Errorf("result mismatch: path=%q kind=%q", out.ZipPath, out.Kind)
 	}
-	if f.seen(route("POST", "/api/v1/projects/Abc123/documents/analysis-zip")) == nil {
-		t.Error("the analysis-zip route was not called")
+	if f.seen(route("GET", "/api/v1/projects/Abc123/documents/analysis-zip/tk1")) == nil {
+		t.Error("the analysis-zip ticket was not redeemed")
+	}
+}
+
+// ticketRoutes answers POST {kind}-zip with a ticket (as AIDF does, JSON) and GET {kind}-zip/tk1 with get.
+func ticketRoutes(kind string, get opsRoute) map[string]opsRoute {
+	base := "/api/v1/projects/Abc123/documents/" + kind + "-zip"
+	return map[string]opsRoute{
+		route("POST", base):       {status: http.StatusCreated, body: `{"ticket":"tk1"}`, contentType: "application/json; charset=utf-8"},
+		route("GET", base+"/tk1"): get,
+	}
+}
+
+// Current AIDF: POST returns a ticket and the ZIP comes from GET {kind}-zip/{ticket}.
+func TestDownloadZipToolRedeemsTicket(t *testing.T) {
+	f, client, cfg := opsFake(t, ticketRoutes("results", opsRoute{body: "PK\x03\x04zip", contentType: "application/zip"}))
+	cfg.MaxResultBytes = 1 << 20
+
+	_, out, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{
+		Kind:        "results",
+		DocumentIDs: []int64{1},
+	})
+	if err != nil {
+		t.Fatalf("download_zip: %v", err)
+	}
+	if b, _ := os.ReadFile(out.ZipPath); string(b) != "PK\x03\x04zip" {
+		t.Errorf("saved content mismatch: %q", b)
+	}
+	if f.seen(route("GET", "/api/v1/projects/Abc123/documents/results-zip/tk1")) == nil {
+		t.Error("the ticket was not redeemed")
+	}
+}
+
+// A ticket rejected on GET (expired or used) fails with guidance to run the download again.
+func TestDownloadZipToolExpiredTicket(t *testing.T) {
+	_, client, cfg := opsFake(t, ticketRoutes("originals", opsRoute{status: http.StatusNotFound, body: `{}`, contentType: "application/json"}))
+	cfg.MaxResultBytes = 1 << 20
+
+	_, _, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{
+		Kind:      "originals",
+		FolderIDs: []int64{10},
+	})
+	if err == nil || !strings.Contains(err.Error(), "expired or was already used") {
+		t.Fatalf("want an expired-ticket error, got %v", err)
 	}
 }
 
@@ -288,16 +329,18 @@ func waitForResultDir(t *testing.T, outputDir string) string {
 
 // Even with 200, a body that is not a ZIP (soft-gate permission denial JSON, gateway HTML) must not be reported as success.
 func TestDownloadZipToolRejectsNonZipBody(t *testing.T) {
-	cases := map[string]string{
-		"soft-gate permission denial JSON": `{"dataAccessDenied":true}`,
-		"gateway HTML":                     "<html><body>502 Bad Gateway</body></html>",
-		"empty body":                       "",
-		"too short body":                   "PK",
+	// A body starting with '{' is read as a download ticket answer, so a soft-gate denial is reported as a
+	// permission error; anything else is taken as a ZIP and fails the signature check.
+	cases := map[string]struct{ body, want string }{
+		"soft-gate permission denial JSON": {`{"dataAccessDenied":true}`, "do not have access"},
+		"gateway HTML":                     {"<html><body>502 Bad Gateway</body></html>", "non-ZIP response"},
+		"empty body":                       {"", "non-ZIP response"},
+		"too short body":                   {"PK", "non-ZIP response"},
 	}
-	for name, body := range cases {
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, client, cfg := opsFake(t, map[string]opsRoute{
-				route("POST", "/api/v1/projects/Abc123/documents/originals-zip"): {body: body},
+				route("POST", "/api/v1/projects/Abc123/documents/originals-zip"): {body: tc.body},
 			})
 			cfg.MaxResultBytes = 1 << 20
 
@@ -308,8 +351,8 @@ func TestDownloadZipToolRejectsNonZipBody(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected an error for a non-ZIP response, got nil")
 			}
-			if !strings.Contains(err.Error(), "non-ZIP response") {
-				t.Errorf("no message saying the response is not a ZIP: %v", err)
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("want %q in the message: %v", tc.want, err)
 			}
 			entries, rerr := os.ReadDir(cfg.OutputDir)
 			if rerr != nil && !os.IsNotExist(rerr) {
@@ -343,13 +386,11 @@ func TestDownloadZipToolAcceptsEmptyArchive(t *testing.T) {
 	}
 }
 
-// When every selected document is left out, AIDF answers 204. That is reported as "nothing to download",
+// When every selected document is left out, AIDF answers the ticket download with 204. That is reported as "nothing to download",
 // not as a non-ZIP response (permission denial), and no file or result directory is left behind.
 // Choosing only documents awaiting review with kind=results is the common case.
 func TestDownloadZipToolEmptySelectionReportsNothingToDownload(t *testing.T) {
-	_, client, cfg := opsFake(t, map[string]opsRoute{
-		route("POST", "/api/v1/projects/Abc123/documents/results-zip"): {status: http.StatusNoContent},
-	})
+	_, client, cfg := opsFake(t, ticketRoutes("results", opsRoute{status: http.StatusNoContent}))
 	cfg.MaxResultBytes = 1 << 20
 
 	_, _, err := downloadZipHandler(client, cfg)(context.Background(), nil, DownloadZipInput{

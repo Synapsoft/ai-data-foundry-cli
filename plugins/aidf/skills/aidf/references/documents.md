@@ -138,6 +138,8 @@ A document has three IDs; keep each in its role. `project_document_id` is for
   fails with `api_error` (exit 1) saying there is nothing to download, and no
   file is saved. For per-page results with review edits, use
   `doc pages-download`.
+- An "expired or was already used" ticket error just needs the same command
+  run again; each run gets a new ticket.
 - `jobs stop-all --yes` stops queued and running documents and turns off
   auto-run. `jobs resume-all --yes` turns auto-run on and sends unprocessed
   documents; `sent_count: 0` may mean nothing was pending or no active flow.

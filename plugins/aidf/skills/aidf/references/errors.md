@@ -28,6 +28,8 @@ every item includes the structured error fields from top-level stderr.
 | workflow_unavailable / transport failure | Retry reads within budget; inspect creation/start effects before retrying writes |
 | result/download not ready | status/wait the existing UUID, then retrieve |
 | no_final_result (or 409 NO_FINAL_RESULT from parse_file/check_result) | The workflow ends with a block that produces no result; waiting or rerunning cannot help. Tell the user to end the workflow with a block that produces a result |
+| bulk ZIP "nothing to download" (204) | No selected document had that output; check document status or the selection, or use `--analysis` for review-pending documents. Repeating the same call will not help |
+| bulk ZIP "ticket expired or was already used" | Run the same download again; a new ticket is issued each time |
 | test_run_failed / test_run_cancelled | Preserve run ID and inspect trace; do not automatically restart |
 | test_run_source_restricted | Existing source is restricted; use a user-authorized local copy if available |
 | output_pending | Retry the same output after waiting; preserve files already downloaded |

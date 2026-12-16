@@ -1,13 +1,18 @@
 package api
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
 )
 
 // MaxZipIDs is the maximum number of IDs in one bulk originals/results/analysis ZIP download request
@@ -72,17 +77,12 @@ func (c *Client) ResumeAll(ctx context.Context, projectID string) (*RunSelectedR
 // The body is never loaded into memory, so large downloads use constant memory; if maxBytes>0 only that
 // many bytes are written and anything more is rejected with an error (maxBytes<=0 means no limit).
 // The caller sets the overall deadline via ctx — it is a large transfer, so it is not bound by the short-request deadline.
-// If AIDF has nothing to put in the ZIP it answers 204; nothing is written and an error wrapping ErrEmptyZip is returned.
+// AIDF serves it in two steps: POST {kind}-zip returns {ticket}, and GET {kind}-zip/{ticket} streams the ZIP.
+// Older servers return the ZIP from the POST directly; both are handled. If AIDF has nothing to put in the ZIP it
+// answers 204; nothing is written and an error wrapping ErrEmptyZip is returned.
 func (c *Client) DownloadZipTo(ctx context.Context, projectID string, kind ZipKind, documentIDs, folderIDs []int64, w io.Writer, maxBytes int64) error {
-	var suffix string
-	switch kind {
-	case ZipOriginals:
-		suffix = "/documents/originals-zip"
-	case ZipResults:
-		suffix = "/documents/results-zip"
-	case ZipAnalysis:
-		suffix = "/documents/analysis-zip"
-	default:
+	suffix, ok := zipSuffixes[kind]
+	if !ok {
 		return fmt.Errorf("unknown ZIP kind: %q (one of originals, results, analysis)", kind)
 	}
 	if err := ValidateZipSelection(documentIDs, folderIDs); err != nil {
@@ -104,18 +104,106 @@ func (c *Client) DownloadZipTo(ctx context.Context, projectID string, kind ZipKi
 		return err
 	}
 
+	// Step 1: AIDF checks permission and the selection and answers with a short-lived, single-use download ticket.
+	// Servers from before the ticket flow answer this same POST with the ZIP itself. A JSON Content-Type, or a body
+	// starting with '{' after optional whitespace or a BOM (a ZIP never does, and a proxy may rewrite the type),
+	// means a ticket.
 	resp, err := c.openZipStream(ctx, http.MethodPost, projectPath(projectID, suffix),
-		"POST /projects/{id}"+suffix, bytes.NewReader(payload))
+		"POST /projects/{id}"+suffix, "application/json, application/zip", bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
+	// 204 has no body whatever its Content-Type says; older servers answered an empty selection that way.
+	body := bufio.NewReader(resp.Body)
+	head, perr := body.Peek(maxTicketSniff)
+	if perr != nil && !errors.Is(perr, io.EOF) && !errors.Is(perr, bufio.ErrBufferFull) {
+		// A stalled or cut body: return the read error as is so a deadline still reads as one.
+		_ = resp.Body.Close()
+		return perr
+	}
+	if resp.StatusCode == http.StatusNoContent || (!isJSONResponse(resp) && !looksLikeJSONObject(head)) {
+		defer func() { _ = resp.Body.Close() }()
+		return copyZipBody(resp.StatusCode, body, kind, w, maxBytes)
+	}
+	ticket, err := readZipTicket("POST /projects/{id}"+suffix, body)
+	_ = resp.Body.Close()
+	if err != nil {
+		return err
+	}
+
+	// Step 2: redeem the ticket right away. It expires within a minute and works once.
+	getOp := zipTicketOp(suffix)
+	resp, err = c.openZipStream(ctx, http.MethodGet, projectPath(projectID, suffix+"/"+url.PathEscape(ticket)),
+		getOp, "application/zip", nil)
+	if err != nil {
+		return redactTicket(err, ticket)
+	}
 	defer func() { _ = resp.Body.Close() }()
-	// When every selected document is left out, AIDF answers 204 with no body. Saving that empty body would make
-	// the ZIP signature check report a permission denial or server error, so it is told apart here.
-	if resp.StatusCode == http.StatusNoContent {
+	if resp.StatusCode != http.StatusNoContent && isJSONResponse(resp) {
+		return zipTicketJSONError(getOp, resp.Body)
+	}
+	return copyZipBody(resp.StatusCode, resp.Body, kind, w, maxBytes)
+}
+
+// redactTicket removes the ticket from transport errors. net/http puts the full request URL, ticket included, into
+// *url.Error, and that text reaches stderr and MCP errors. The error is changed in place so wrappers such as
+// UnreachableError show the redacted URL too.
+func redactTicket(err error, ticket string) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = strings.ReplaceAll(ue.URL, ticket, "{ticket}")
+	}
+	return err
+}
+
+// zipTicketJSONError explains a JSON answer where the ticket download should have streamed a ZIP.
+func zipTicketJSONError(op string, r io.Reader) error {
+	body, _ := io.ReadAll(io.LimitReader(r, maxZipTicketBody))
+	if denied := dataAccessDeniedError(op, body); denied != nil {
+		return denied
+	}
+	return fmt.Errorf("AIDF answered the ZIP download with JSON instead of a ZIP. Check the AIDF address (base_url) and server version")
+}
+
+// maxTicketSniff is how many leading bytes are looked at to tell a ticket answer from a ZIP.
+const maxTicketSniff = 16
+
+// looksLikeJSONObject reports whether head starts with '{' once a UTF-8 BOM and whitespace are skipped.
+func looksLikeJSONObject(head []byte) bool {
+	head = bytes.TrimLeft(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf")), " \t\r\n")
+	return len(head) > 0 && head[0] == '{'
+}
+
+// zipSuffixes maps each kind to its route. The ticket route texts below use the same table, so a new kind
+// cannot miss its expired-ticket guidance.
+var zipSuffixes = map[ZipKind]string{
+	ZipOriginals: "/documents/originals-zip",
+	ZipResults:   "/documents/results-zip",
+	ZipAnalysis:  "/documents/analysis-zip",
+}
+
+// zipTicketOp is the op label of the ticket redemption route. The ticket is a short-lived secret, so it never
+// appears in the label or in messages.
+func zipTicketOp(suffix string) string { return "GET /projects/{id}" + suffix + "/{ticket}" }
+
+func init() {
+	for _, suffix := range zipSuffixes {
+		routeTexts[zipTicketOp(suffix)] = routeText{
+			notFound: "The ZIP download ticket expired or was already used, or AIDF could not find it (404). AIDF keeps " +
+				"a ticket for about a minute and accepts it once; run the download again",
+			forbidden: "AIDF refused the ZIP download (403): permission or the selection was checked again when the " +
+				"download started. Check that the API key user can still download from this project",
+		}
+	}
+}
+
+// copyZipBody writes a ZIP response to w. AIDF answers 204 with no body when none of the selected documents can be
+// included; that is reported as ErrEmptyZip instead of saving an empty file.
+func copyZipBody(status int, body io.Reader, kind ZipKind, w io.Writer, maxBytes int64) error {
+	if status == http.StatusNoContent {
 		return fmt.Errorf("%w. %s", ErrEmptyZip, emptyZipHint(kind))
 	}
-	return copyCapped(w, resp.Body, maxBytes)
+	return copyCapped(w, body, maxBytes)
 }
 
 // ErrEmptyZip means a bulk ZIP download had no documents to include, so AIDF returned 204.
@@ -132,6 +220,39 @@ func emptyZipHint(kind ZipKind) string {
 	default:
 		return "check that the selected folders are not empty and that the documents have originals"
 	}
+}
+
+// maxZipTicketBody caps the ticket response read. The real body is a few dozen bytes.
+const maxZipTicketBody = 64 << 10
+
+// zipTicketPattern is the shape of a ticket (base64url today). It goes into the URL path, so anything else is rejected
+// rather than sent.
+var zipTicketPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
+
+// readZipTicket reads {"ticket": "..."} from the step-1 response. Body text is never copied into messages.
+func readZipTicket(op string, r io.Reader) (string, error) {
+	body, err := io.ReadAll(io.LimitReader(r, maxZipTicketBody))
+	if err != nil {
+		return "", fmt.Errorf("failed to read the ZIP download ticket: %w", err)
+	}
+	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")) // encoding/json rejects a BOM
+	if denied := dataAccessDeniedError(op, body); denied != nil {
+		return "", denied
+	}
+	var out struct {
+		Ticket string `json:"ticket"`
+	}
+	if json.Unmarshal(body, &out) != nil || !zipTicketPattern.MatchString(out.Ticket) {
+		return "", fmt.Errorf("AIDF answered the ZIP download request with JSON that has no download ticket. " +
+			"Check the AIDF address (base_url) and server version")
+	}
+	return out.Ticket, nil
+}
+
+// isJSONResponse reports whether the response Content-Type is JSON (application/json or a +json type).
+func isJSONResponse(resp *http.Response) bool {
+	mt, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	return err == nil && (mt == "application/json" || strings.HasSuffix(mt, "+json"))
 }
 
 // ValidateZipSelection validates a bulk ZIP download selection.

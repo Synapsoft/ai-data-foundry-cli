@@ -56,6 +56,7 @@ func TestJobsResumeAllZeroSentIsNotError(t *testing.T) {
 
 const originalsZipPath = "/api/v1/projects/P1/documents/originals-zip"
 
+// An older AIDF answers the POST with the ZIP itself; it is still saved.
 func TestDownloadOriginalsSavesZip(t *testing.T) {
 	f := newRouteFake(t, map[string]stubResponse{"POST " + originalsZipPath: {http.StatusOK, "PK\x03\x04zip-body"}})
 	dest := t.TempDir()
@@ -79,9 +80,13 @@ func TestDownloadOriginalsSavesZip(t *testing.T) {
 	}
 }
 
+// Current AIDF answers the POST with a download ticket and streams the ZIP from GET {kind}-zip/{ticket}.
 func TestDownloadAnalysisSavesZip(t *testing.T) {
 	const analysisZipPath = "/api/v1/projects/P1/documents/analysis-zip"
-	f := newRouteFake(t, map[string]stubResponse{"POST " + analysisZipPath: {http.StatusOK, "PK\x03\x04zip-body"}})
+	f := newRouteFake(t, map[string]stubResponse{
+		"POST " + analysisZipPath:         {http.StatusCreated, `{"ticket":"tk1"}`},
+		"GET " + analysisZipPath + "/tk1": {http.StatusOK, "PK\x03\x04zip-body"},
+	})
 	dest := t.TempDir()
 	want := filepath.Join(dest, "analysis.zip")
 	r := runRoutes(t, f, "download", "--analysis", "--document", "4", "--folder", "9", "--dest", dest, "--json")
@@ -91,16 +96,39 @@ func TestDownloadAnalysisSavesZip(t *testing.T) {
 	if b, _ := os.ReadFile(want); string(b) != "PK\x03\x04zip-body" {
 		t.Errorf("saved content: %q", b)
 	}
-	if s := f.seen(); len(s) != 1 || s[0] != "POST "+analysisZipPath+` {"documentIds":[4],"folderIds":[9]}` {
-		t.Errorf("request: %v", s)
+	if s := f.seen(); len(s) != 2 || s[0] != "POST "+analysisZipPath+` {"documentIds":[4],"folderIds":[9]}` || s[1] != "GET "+analysisZipPath+"/tk1" {
+		t.Errorf("requests: %v", s)
 	}
 }
 
 func TestDownloadRejectsNonZipBody(t *testing.T) {
-	f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusOK, `{"dataAccessDenied":true}`}})
+	for name, tc := range map[string]struct{ body, want string }{
+		// A JSON soft-gate denial is a permission error.
+		"soft-gate denial": {`{"dataAccessDenied":true}`, "do not have access"},
+		// A body that is not JSON is taken as an older server's direct ZIP; a truncated one fails the signature check.
+		// (routeFake serves bodies starting with PK without a JSON Content-Type.)
+		"truncated ZIP": {"PK", "non-ZIP response"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusOK, tc.body}})
+			dest := t.TempDir()
+			r := runRoutes(t, f, "download", "--results", "--document", "1", "--dest", dest)
+			if r.code == ExitOK || !strings.Contains(r.stderr, tc.want) {
+				t.Fatalf("exit=%d stderr=%q", r.code, r.stderr)
+			}
+			if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+				t.Errorf("on failure no file should be left: %v", entries)
+			}
+		})
+	}
+}
+
+// A ticket that expired or was already used is 404 on GET; the message says to run the download again.
+func TestDownloadExpiredTicketExplains(t *testing.T) {
+	f := newRouteFake(t, map[string]stubResponse{"POST " + originalsZipPath: {http.StatusCreated, `{"ticket":"tk1"}`}})
 	dest := t.TempDir()
-	r := runRoutes(t, f, "download", "--results", "--document", "1", "--dest", dest)
-	if r.code == ExitOK || !strings.Contains(r.stderr, "non-ZIP response") {
+	r := runRoutes(t, f, "download", "--originals", "--document", "1", "--dest", dest)
+	if r.code != ExitError || !strings.Contains(r.stderr, "expired or was already used") {
 		t.Fatalf("exit=%d stderr=%q", r.code, r.stderr)
 	}
 	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
@@ -108,9 +136,13 @@ func TestDownloadRejectsNonZipBody(t *testing.T) {
 	}
 }
 
-// A 204 (nothing to include) ends with api_error and points documents awaiting review to --analysis.
+// A 204 from the ticket download (nothing to include) ends with api_error and points documents awaiting review to --analysis.
 func TestDownloadResultsNoContentExplains(t *testing.T) {
-	f := newRouteFake(t, map[string]stubResponse{"POST /api/v1/projects/P1/documents/results-zip": {http.StatusNoContent, ``}})
+	const resultsZipPath = "/api/v1/projects/P1/documents/results-zip"
+	f := newRouteFake(t, map[string]stubResponse{
+		"POST " + resultsZipPath:         {http.StatusCreated, `{"ticket":"tk1"}`},
+		"GET " + resultsZipPath + "/tk1": {http.StatusNoContent, ``},
+	})
 	dest := t.TempDir()
 	r := runRoutes(t, f, "download", "--results", "--document", "1", "--dest", dest, "--json")
 	if r.code != ExitError || errorCode(t, r.stderr) != "api_error" || !strings.Contains(r.stderr, "analysis") || strings.Contains(r.stderr, "non-ZIP response") {

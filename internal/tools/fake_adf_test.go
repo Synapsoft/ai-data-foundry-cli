@@ -54,9 +54,10 @@ type fakeAIDF struct {
 // opsRoute is the response of an operational route stub. status 0 means 200.
 // When delay>0, the 200 headers are sent first and the body is delayed that long to simulate a stall.
 type opsRoute struct {
-	status int
-	body   string
-	delay  time.Duration
+	status      int
+	body        string
+	delay       time.Duration
+	contentType string // response Content-Type. Empty leaves it to net/http sniffing
 }
 
 // opsCall is a request observed by the stub (for checking captured body and query).
@@ -159,6 +160,9 @@ func (f *fakeAIDF) handler() http.HandlerFunc {
 			if ok {
 				b, _ := io.ReadAll(req.Body)
 				f.opsSeen = append(f.opsSeen, opsCall{method: req.Method, path: p, query: req.URL.RawQuery, body: string(b)})
+				if r.contentType != "" {
+					w.Header().Set("Content-Type", r.contentType)
+				}
 				if r.status != 0 {
 					w.WriteHeader(r.status)
 				}
