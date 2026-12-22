@@ -14,6 +14,7 @@ import (
 
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/config"
 	"github.com/Synapsoft/ai-data-foundry-cli/internal/update"
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 )
 
 const marketplaceName = "synap-aidf"
@@ -45,7 +46,7 @@ func bindUpdate(fs *flag.FlagSet) func(context.Context, *call) error {
 			defer lock.Close()
 		}
 		current := c.app.Version
-		m, err := update.New(current, manifestURL).Fetch(ctx)
+		m, err := update.New(current, manifestURL, c.userAgent()).Fetch(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to check for a new version: %w", err)
 		}
@@ -71,7 +72,7 @@ func bindUpdate(fs *flag.FlagSet) func(context.Context, *call) error {
 			if err != nil {
 				return err
 			}
-			if err := update.Install(ctx, m); err != nil {
+			if err := update.Install(ctx, m, c.userAgent()); err != nil {
 				return fmt.Errorf("CLI update failed: %w", err)
 			}
 			current = latest
@@ -120,6 +121,9 @@ func bindUpdate(fs *flag.FlagSet) func(context.Context, *call) error {
 	}
 }
 
+// userAgent is the User-Agent for every CLI request: AIDF REST calls and the distribution mirror.
+func (c *call) userAgent() string { return useragent.String(c.app.Version, useragent.CLI) }
+
 func updateAvailable(latest, current string) bool {
 	if latest == "" || current == "" || current == "dev" {
 		return false
@@ -147,7 +151,7 @@ func (c *call) checkUpdate(ctx context.Context) {
 			latest = strings.TrimSpace(string(data))
 		}
 	} else {
-		m, err := update.New(c.app.Version, "").Fetch(ctx)
+		m, err := update.New(c.app.Version, manifestURL, c.userAgent()).Fetch(ctx)
 		if err == nil {
 			if _, _, err := m.Asset(); err == nil {
 				latest = strings.TrimPrefix(m.Version, "v")

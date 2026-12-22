@@ -385,7 +385,7 @@ func (c *call) config() (*config.Config, error) {
 
 func (c *call) newClient(cfg *config.Config, key string) *api.Client {
 	cl := api.New(cfg.BaseURL, key, cfg.HTTPTimeout, cfg.InsecureSkipVerify)
-	cl.SetUserAgent(api.UserAgent(c.app.Version, "cli"))
+	cl.SetUserAgent(c.userAgent())
 	cl.SetBaseURLSource(cfg.BaseURLSource)
 	return cl
 }

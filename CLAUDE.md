@@ -27,6 +27,7 @@ Requires Go 1.26.
 | `internal/cli/` | Command table, flags, exit codes and `--json` output. `mcp.go` starts the MCP server with the same `session()` as other commands |
 | `internal/tools/` | MCP tool definitions (named `tools` to avoid clashing with the SDK package `mcp`) |
 | `internal/archive/` | ZIP extraction with zip-slip protection |
+| `internal/useragent/` | The single `aidf/<version> (<os>/<arch>; <surface>)` User-Agent for AIDF and mirror requests |
 | `plugins/aidf/` | Agent skill and plugin manifests for Claude Code and Codex |
 | `docs/install/` | Per-client install, connection and update guides |
 | `CONCEPTS.md` | Shared domain vocabulary |

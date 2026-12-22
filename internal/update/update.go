@@ -36,19 +36,22 @@ type Manifest struct {
 type Checker struct {
 	current string
 	url     string
+	ua      string
 	client  *http.Client
 	notice  atomic.Value // string
 	shown   atomic.Bool
 }
 
 // New creates a Checker. If url is empty, ManifestURL is used.
-func New(currentVersion, url string) *Checker {
+// userAgent (from useragent.String) is sent with the manifest request.
+func New(currentVersion, url, userAgent string) *Checker {
 	if url == "" {
 		url = ManifestURL
 	}
 	return &Checker{
 		current: currentVersion,
 		url:     url,
+		ua:      userAgent,
 		client:  &http.Client{Timeout: fetchTimeout},
 	}
 }
@@ -84,6 +87,7 @@ func (c *Checker) Fetch(ctx context.Context) (Manifest, error) {
 	if err != nil {
 		return m, err
 	}
+	setUserAgent(req, c.ua)
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return m, err
@@ -99,6 +103,13 @@ func (c *Checker) Fetch(ctx context.Context) (Manifest, error) {
 		return m, fmt.Errorf("invalid release version format")
 	}
 	return m, nil
+}
+
+// setUserAgent sets ua on req, leaving Go's default when ua is empty.
+func setUserAgent(req *http.Request, ua string) {
+	if ua != "" {
+		req.Header.Set("User-Agent", ua)
+	}
 }
 
 // Notice returns the new-version notice. It returns a non-empty value only the first time per process,

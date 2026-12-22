@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/Synapsoft/ai-data-foundry-cli/internal/useragent"
 )
 
 func TestRequestsCarryUserAgentAndAccept(t *testing.T) {
@@ -21,7 +23,7 @@ func TestRequestsCarryUserAgentAndAccept(t *testing.T) {
 	defer srv.Close()
 
 	c := New(srv.URL, "k", 5*time.Second, false)
-	c.SetUserAgent(UserAgent("1.2.3", "cli"))
+	c.SetUserAgent(useragent.String("1.2.3", useragent.CLI))
 	if _, err := c.ListProjects(context.Background()); err != nil {
 		t.Fatalf("ListProjects: %v", err)
 	}
