@@ -190,7 +190,8 @@ func init() {
 	for _, suffix := range zipSuffixes {
 		routeTexts[zipTicketOp(suffix)] = routeText{
 			notFound: "The ZIP download ticket expired or was already used, or AIDF could not find it (404). AIDF keeps " +
-				"a ticket for about a minute and accepts it once; run the download again",
+				"a ticket for about a minute and accepts it once; run the download again. If it keeps failing, check that the " +
+				"API key user is still a member of the project",
 			forbidden: "AIDF refused the ZIP download (403): permission or the selection was checked again when the " +
 				"download started. Check that the API key user can still download from this project",
 		}
