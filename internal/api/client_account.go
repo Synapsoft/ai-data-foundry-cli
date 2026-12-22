@@ -23,11 +23,11 @@ const webhookForbiddenText = "No permission to view webhook deliveries (403): th
 
 var accountTexts = map[string]projectText{
 	opCreditHistory:        {badRequest: "Invalid credit history query (400): --from and --to must be YYYY-MM-DD"},
-	opKGRuns:               {badRequest: "Invalid knowledge graph run list query (400): --limit must be 1-100 and --offset 0 or more", forbidden: projectMemberText, notFound: projectNotFoundText},
-	opKGRun:                {forbidden: projectMemberText, notFound: "Knowledge graph extraction run not found (404): it belongs to another project or the runId does not exist"},
+	opKGRuns:               {badRequest: "Invalid knowledge graph run list query (400): --limit must be 1-100 and --offset 0 or more", forbidden: projectForbidden, notFound: projectNotFoundText},
+	opKGRun:                {forbidden: projectForbidden, notFound: "Knowledge graph extraction run not found (404): the runId does not exist, it belongs to another project, or the API key user is not a member of the project"},
 	opWebhookDeliveries:    {forbidden: webhookForbiddenText, notFound: projectNotFoundText},
-	opWebhookDeliveriesFor: {forbidden: webhookForbiddenText, notFound: "Webhook not found (404): it belongs to another project or was deleted"},
-	opWebhookDelivery:      {forbidden: webhookForbiddenText, notFound: "Delivery not found (404): it belongs to another project or the uuid does not exist"},
+	opWebhookDeliveriesFor: {forbidden: webhookForbiddenText, notFound: "Webhook not found (404): it was deleted, it belongs to another project, or the API key user is not a member of the project"},
+	opWebhookDelivery:      {forbidden: webhookForbiddenText, notFound: "Delivery not found (404): the uuid does not exist, it belongs to another project, or the API key user is not a member of the project"},
 }
 
 // UserInfo is the API key user's information. UserID is the user id shown in review assignments and member lists.

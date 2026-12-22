@@ -330,7 +330,7 @@ var workflowRoutes = map[string]routeText{
 	opActiveFlow:   {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opSetActiveFlow: {
 		forbidden: "No permission to change the active flow (403): the API key user needs flow.edit_run on the project",
-		notFound:  "Project or flow not found (404)",
+		notFound:  "Project or flow not found (404): the project or flow does not exist, or the API key user is not a member of the project",
 	},
 	opProjectRuns: {
 		badRequest: "Invalid run status query (400): limit must be an integer 1-200 and cursor must come from the previous page",
@@ -377,11 +377,11 @@ var workflowRoutes = map[string]routeText{
 	},
 	opTestRun:        {forbidden: testRunForbidden, notFound: testRunNotFound},
 	opStopTestRun:    {forbidden: testRunForbidden, notFound: testRunNotFound},
-	opListCategories: {forbidden: projectForbidden, notFound: "Project not found (404)"},
+	opListCategories: {forbidden: projectForbidden, notFound: projectNotFoundText},
 	opCreateCategory: {
 		badRequest: "Could not create the category (400): a category with the same name already exists or the name is empty",
 		forbidden:  categoryWriteForbidden,
-		notFound:   "Project not found (404)",
+		notFound:   projectNotFoundText,
 	},
 	opUpdateCategory: {
 		badRequest: "Could not change the category (400): a category with the same name already exists or the name is empty",
@@ -396,19 +396,19 @@ var workflowRoutes = map[string]routeText{
 	opStartBatchJob: {
 		badRequest: "Invalid batch job request (400): check the per-kind options, the selection uuid and the --confirm-count value",
 		forbidden:  "No permission to start the batch job (403): rerun needs flow.edit_run, other kinds need data.access.all, and move needs access to the target folder",
-		notFound:   "Project, selection or move target folder not found (404): the handle belongs to another project or its retention period has passed",
+		notFound:   "Project, selection or move target folder not found (404): the API key user is not a member of the project, the handle belongs to another project, or its retention period has passed",
 		conflict:   "The selection is not ready, so nothing was started (409): check its status with aidf selection get",
 	},
 	opListBatchJobs: {
 		badRequest: "Invalid batch job list query (400): cursor must come from the previous page",
 		forbidden:  bulkReadForbidden,
-		notFound:   "Project not found (404)",
+		notFound:   projectNotFoundText,
 	},
 	opBatchJob:        {forbidden: bulkReadForbidden, notFound: batchJobNotFound},
 	opBatchJobResults: {forbidden: bulkReadForbidden, notFound: batchJobNotFound},
 	opBatchJobResult: {
 		forbidden: bulkReadForbidden,
-		notFound:  "Result file not found (404): check the name with aidf batch results. The job may not exist or its retention period may have passed",
+		notFound:  "Result file not found (404): check the name with aidf batch results. The job may not exist, its retention period may have passed, or the API key user is not a member of the project",
 	},
 	opCancelBatchJob: {
 		forbidden: "No permission to cancel the batch job (403): rerun needs flow.edit_run, other kinds need data.access.all",
@@ -418,7 +418,7 @@ var workflowRoutes = map[string]routeText{
 	opCreateSelection: {
 		badRequest: "Invalid selection criteria (400): dates must be ISO 8601, external IDs key=value or key=prefix*, and --outcome requires --from-job",
 		forbidden:  bulkReadForbidden,
-		notFound:   "Project, folder, source selection or source job not found (404): the handle belongs to another project or its retention period has passed",
+		notFound:   "Project, folder, source selection or source job not found (404): the API key user is not a member of the project, the handle belongs to another project, or its retention period has passed",
 		conflict:   "The source selection is not ready (409): check its status with aidf selection get",
 	},
 	opCombineSelections: {
@@ -430,7 +430,7 @@ var workflowRoutes = map[string]routeText{
 	opListSelections: {
 		badRequest: "Invalid selection list query (400): cursor must come from the previous page",
 		forbidden:  bulkReadForbidden,
-		notFound:   "Project not found (404)",
+		notFound:   projectNotFoundText,
 	},
 	opSelection: {forbidden: bulkReadForbidden, notFound: selectionNotFound},
 	opSelectionItems: {
@@ -443,7 +443,7 @@ var workflowRoutes = map[string]routeText{
 	opDocumentExternalIDs: {
 		badRequest: "External IDs were not saved (400): keys up to 64 chars, values up to 512 chars, at most 32 per document; no empty keys/values or control characters",
 		forbidden:  "No permission to change external IDs (403): the API key user needs data.access.all on the project",
-		notFound:   "Document not found (404): projectDocumentId must be the project's document id (the id in the document list)",
+		notFound:   "Project or document not found (404): the project does not exist, the API key user is not a member of the project, or projectDocumentId is not the project's document id (the id in the document list)",
 	},
 	opAnalyzeByUUID: {
 		badRequest: "Invalid analyze request (400): --format must be json, md or xml and --parser da, docling or mineru",
@@ -457,33 +457,33 @@ var workflowRoutes = map[string]routeText{
 	opCreateOntology: {
 		badRequest: "The ontology definition does not match the contract, so it was not registered (400): it must be a JSON object with name; unknown keys and wrong value shapes are rejected",
 		forbidden:  ontologyForbidden,
-		notFound:   "Project not found (404)",
+		notFound:   projectNotFoundText,
 	},
-	opListOntologies:    {forbidden: ontologyForbidden, notFound: "Project not found (404)"},
-	opConfirmedOntology: {forbidden: ontologyForbidden, notFound: "Project not found (404)"},
-	opOntology:          {forbidden: ontologyForbidden, notFound: "Ontology draft not found (404): check the uuid with aidf ontology list"},
+	opListOntologies:    {forbidden: ontologyForbidden, notFound: projectNotFoundText},
+	opConfirmedOntology: {forbidden: ontologyForbidden, notFound: projectNotFoundText},
+	opOntology:          {forbidden: ontologyForbidden, notFound: "Ontology draft not found (404): the uuid does not exist (check with aidf ontology list) or the API key user is not a member of the project"},
 	opDecideOntologyItem: {
 		badRequest: "Specify the items to decide (400)",
 		forbidden:  ontologyForbidden,
-		notFound:   "Nothing was decided because the ontology draft does not exist or some ids are not items of this draft (404): check ITEM_ID with aidf ontology get",
+		notFound:   "Nothing was decided because the ontology draft does not exist, some ids are not items of this draft, or the API key user is not a member of the project (404): check ITEM_ID with aidf ontology get",
 	},
 }
 
-const ontologyForbidden = "Cannot view the ontology (403): check that the API key user is a member of the project"
+const ontologyForbidden = "Cannot view the ontology (403): check the API key user's permissions on the project"
 
 const (
-	selectionNotFound = "Selection not found (404): the handle belongs to another project or its retention period (90 days) has passed"
+	selectionNotFound = "Selection not found (404): the handle belongs to another project, its retention period (90 days) has passed, or the API key user is not a member of the project"
 	selectionNotReady = "The selection is not ready yet (409): check its status with aidf selection get"
 )
 
 const (
 	bulkReadForbidden = "No permission to view batch jobs or selections (403): the API key user needs data.access.all on the project"
-	batchJobNotFound  = "Batch job not found (404): it belongs to another project or its retention period (90 days after finishing) has passed"
+	batchJobNotFound  = "Batch job not found (404): it belongs to another project, its retention period (90 days after finishing) has passed, or the API key user is not a member of the project"
 )
 
 const (
 	categoryWriteForbidden = "No permission to change categories (403): the API key user needs flow.edit_run on the project"
-	categoryNotFound       = "Category not found (404): it may already have been deleted"
+	categoryNotFound       = "Category not found (404): it may already have been deleted, or the API key user is not a member of the project"
 )
 
 const (
@@ -532,13 +532,23 @@ func applyRouteText(e *APIError) {
 	}
 }
 
+// projectScoped reports whether op is under /projects/{id}, where the server answers a missing project, a project the key
+// owner is not a member of, and a malformed id with the same 404, and 403 only for a member who lacks permission.
+func projectScoped(op string) bool {
+	return strings.Contains(op, " /projects/{id}")
+}
+
 // statusError is an error decided by status code alone. If the body errorCode is known, classifyHTTPError overrides the message.
 func statusError(op string, status int) *APIError {
 	switch {
 	case status == http.StatusUnauthorized: // 401
 		return &APIError{Status: status, Op: op, Message: "AIDF authentication failed (401): check the API key"}
+	case status == http.StatusForbidden && projectScoped(op): // 403
+		return &APIError{Status: status, Op: op, Message: "AIDF permission denied (403): the API key user lacks the required permission on the project (uploads and other admin actions need a project admin)"}
 	case status == http.StatusForbidden: // 403
 		return &APIError{Status: status, Op: op, Message: "AIDF permission denied (403): check that the API key user is an admin of the target project"}
+	case status == http.StatusNotFound && projectScoped(op): // 404
+		return &APIError{Status: status, Op: op, Message: "Not found (404): the project or the requested item does not exist, or the API key user is not a member of the project"}
 	case status == http.StatusNotFound: // 404
 		return &APIError{Status: status, Op: op, Message: "Document not found (404)"}
 	case status == http.StatusConflict && op == opExportDocument: // 409 NOT_EXPORTABLE
