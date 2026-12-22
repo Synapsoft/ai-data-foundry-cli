@@ -208,7 +208,8 @@ Other settings are in [docs/mcp.md](docs/mcp.md#configuration) and [docs/cli.md]
 - **Update check.** The MCP server checks `https://synapfoundry.ai/static/mcp/latest.json` once at startup and reports a newer
   version in the `update_notice` field of tool responses. CLI commands check once a day and print a notice to stderr.
   Set `AIDF_UPDATE_CHECK=false` to turn this off.
-- **No telemetry.** No usage statistics are collected. Requests to AIDF send `aidf/<version> (<OS>/<arch>; cli|mcp)` as the User-Agent.
+- **No telemetry.** No usage statistics are collected. Requests to AIDF and to the distribution mirror (update check and binary
+  download) send `aidf/<version> (<OS>/<arch>; cli|mcp)` as the User-Agent.
 
 ## Troubleshooting
 

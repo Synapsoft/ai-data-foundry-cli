@@ -208,7 +208,8 @@ CLI와 MCP 서버는 같은 설정을 씁니다. 환경변수가 저장된 값�
   `resume_all`은 미처리 문서를 실행하고 프로젝트의 자동 실행을 켭니다. 선택한 문서만 실행하려면 `run_documents`를 씁니다. `stop_all`은 자동 실행을 끕니다.
 - **업데이트 확인.** MCP 서버는 시작할 때 `https://synapfoundry.ai/static/mcp/latest.json`을 한 번 조회하고, 새 버전이 있으면 도구 응답의
   `update_notice`에 표시합니다. CLI 명령은 하루에 한 번 조회해 stderr로 안내합니다. 끄려면 `AIDF_UPDATE_CHECK=false`를 설정합니다.
-- **사용 통계는 수집하지 않습니다.** AIDF 요청의 User-Agent에는 `aidf/<버전> (<OS>/<아키텍처>; cli|mcp)`가 들어갑니다.
+- **사용 통계는 수집하지 않습니다.** AIDF 요청과 배포 미러 요청(업데이트 확인, 바이너리 다운로드)의 User-Agent에는
+  `aidf/<버전> (<OS>/<아키텍처>; cli|mcp)`가 들어갑니다.
 
 ## 문제 해결
 

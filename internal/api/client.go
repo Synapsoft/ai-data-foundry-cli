@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -37,12 +36,7 @@ type Client struct {
 	userAgent   string
 }
 
-// UserAgent is sent so AIDF can tell callers apart. surface is "cli" or "mcp".
-func UserAgent(version, surface string) string {
-	return fmt.Sprintf("aidf/%s (%s/%s; %s)", version, runtime.GOOS, runtime.GOARCH, surface)
-}
-
-// SetUserAgent sets the User-Agent for all later requests. Each binary's main calls it once.
+// SetUserAgent sets the User-Agent (built by useragent.String) for all later requests.
 func (c *Client) SetUserAgent(ua string) { c.userAgent = ua }
 
 // SetBaseURLSource records where the address came from ("flag", "env", "file", "default"). Shown in connection failure hints.
