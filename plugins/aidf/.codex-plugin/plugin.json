@@ -1,6 +1,6 @@
 {
   "name": "aidf",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Operate the aidf CLI to process documents, edit and test workflows, and diagnose runs in AI Data Foundry.",
   "author": {
     "name": "Synapsoft"

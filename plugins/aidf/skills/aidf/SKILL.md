@@ -11,7 +11,7 @@ upload, polling, state reuse, and extraction. Use only public AIDF APIs.
 
 ## Establish context once
 
-1. Run `aidf version --json` on first use. Minimum CLI release: 0.4.5.
+1. Run `aidf version --json` on first use. Minimum CLI release: 0.4.6.
    Compare numeric major, minor, and patch versions. A prerelease of the minimum
    release does not satisfy the requirement. If the installed CLI is older,
    explain the mismatch and tell the user to run `aidf update`, which also
