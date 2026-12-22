@@ -435,18 +435,25 @@ func (c *Client) ExportDocumentTo(ctx context.Context, uuid string, w io.Writer,
 // the whole response) it is streaming only. If body is not nil it is sent as the JSON request body.
 // No short-request deadline is applied — the caller sets the overall lifetime via ctx.
 func (c *Client) streamZipTo(ctx context.Context, method, path, op string, body io.Reader, w io.Writer, maxBytes int64) error {
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	req.Header.Set("Accept", "application/zip")
-	resp, err := c.do(req, op)
+	resp, err := c.openZipStream(ctx, method, path, op, "application/zip", body)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return copyCapped(w, resp.Body, maxBytes)
+}
+
+// openZipStream sends a request to an endpoint that answers with a ZIP body (or something that leads to one) and
+// returns the 2xx response as is. The caller must close the body. Callers that look at the status code or
+// Content-Type first (such as 204, or a JSON download ticket) use it directly.
+func (c *Client) openZipStream(ctx context.Context, method, path, op, accept string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Accept", accept)
+	return c.do(req, op)
 }

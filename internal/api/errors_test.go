@@ -110,6 +110,25 @@ func TestClassify409NonExportOpIsPlainConflict(t *testing.T) {
 	}
 }
 
+// NO_FINAL_RESULT is a 409 on the export route that never clears, so it must not be the polling signal.
+func TestClassify409NoFinalResultIsNotPollingSignal(t *testing.T) {
+	err := classifyHTTPError(opExportDocument, http.StatusConflict, []byte(`{"code":"NO_FINAL_RESULT"}`))
+	if IsNotExportable(err) {
+		t.Fatalf("NO_FINAL_RESULT must not be NotExportable: %v", err)
+	}
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Code != CodeNoFinalResult || ae.Retryable {
+		t.Fatalf("got %+v", err)
+	}
+	if !strings.Contains(ae.Message, "NO_FINAL_RESULT") || !strings.Contains(ae.Message, "will not change") {
+		t.Errorf("message: %q", ae.Message)
+	}
+	// A plain NOT_EXPORTABLE body is still the polling signal.
+	if !IsNotExportable(classifyHTTPError(opExportDocument, http.StatusConflict, []byte(`{"code":"NOT_EXPORTABLE","status":"processing"}`))) {
+		t.Error("NOT_EXPORTABLE body must stay NotExportable")
+	}
+}
+
 // If the opExportDocument constant diverges from the label ExportDocumentTo actually passes,
 // the back-to-polling signal of export 409 silently disappears. This pins the two together end to end.
 func TestExportOpLabelMatchesExportDocumentTo(t *testing.T) {

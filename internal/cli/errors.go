@@ -87,6 +87,8 @@ var flowErrors = map[string]struct {
 	api.CodeNodeOutputFullViewRequired: {"full_view_required", ExitError, ""},
 	api.CodeNodeOutputNotFound:         {"output_not_found", ExitUsage, ". Check the name with aidf flow outputs"},
 	api.CodeConfirmCountMismatch:       {"confirm_count_mismatch", ExitUsage, ""},
+	// Export of a workflow that produces no result. Waiting does not help, so it is a conflict (6), not "not ready yet".
+	api.CodeNoFinalResult: {"no_final_result", ExitError, ""},
 }
 
 func (e *Error) Error() string { return e.Message }

@@ -37,7 +37,7 @@ upload, polling, state reuse, and extraction. Use only public AIDF APIs.
 | Keep the raw result ZIP | `download` | documents.md |
 | Upload without running | `upload` | documents.md |
 | List, move, or categorize project documents; manage folders | `documents`, `doc move/category`, `folder list/create/create-path/move/delete` | documents.md |
-| Bulk ZIP of originals or results for documents/folders | `download --originals/--results` | documents.md |
+| Bulk ZIP of originals, results, or analysis output for documents/folders | `download --originals/--results/--analysis` | documents.md |
 | Inspect, rename, remove, or export one document; folder tree or visibility | `doc summary/detail/trace/rename/delete/pages-download`, `folder tree/rename/visibility` | documents.md |
 | Stop or resume every job in a project; pause one document | `jobs stop-all/resume-all/pause/status` | documents.md |
 | Review pages (human-in-the-loop) or assign reviewers | `review tasks/pages/page/draft/submit/approve/reject`, `assign *` | [review.md](references/review.md) |

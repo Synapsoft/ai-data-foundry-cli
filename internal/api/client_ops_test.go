@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -71,7 +75,8 @@ func TestResumeAllZeroSentNoError(t *testing.T) {
 	}
 }
 
-func TestDownloadZipToOriginals(t *testing.T) {
+// Servers from before the ticket flow return the ZIP from the POST itself (Content-Type application/zip). It is still saved.
+func TestDownloadZipToLegacyDirectZip(t *testing.T) {
 	var got capture
 	payload := []byte("PK\x03\x04fake-zip-body")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -105,16 +110,197 @@ func TestDownloadZipToOriginals(t *testing.T) {
 	}
 }
 
+// zipTicketServer imitates the two-step bulk ZIP download: POST {kind}-zip answers 201 {ticket} and
+// GET {kind}-zip/{ticket} answers getStatus with getBody. Requests are recorded in order as "METHOD path body".
+func zipTicketServer(t *testing.T, ticket string, getStatus int, getBody string) (*Client, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		seen = append(seen, strings.TrimSpace(r.Method+" "+r.URL.EscapedPath()+" "+string(b)))
+		mu.Unlock()
+		if r.Method == http.MethodPost {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"ticket":"` + ticket + `"}`))
+			return
+		}
+		switch getStatus {
+		case http.StatusOK:
+			w.Header().Set("Content-Type", "application/zip")
+		case http.StatusNoContent:
+		default:
+			w.Header().Set("Content-Type", "application/json")
+		}
+		w.WriteHeader(getStatus)
+		_, _ = w.Write([]byte(getBody))
+	}))
+	t.Cleanup(srv.Close)
+	return New(srv.URL, "k", 5*time.Second, false), func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), seen...)
+	}
+}
+
+// Current AIDF: POST returns a ticket, and the ZIP comes from GET {kind}-zip/{ticket}.
+func TestDownloadZipToRedeemsTicket(t *testing.T) {
+	payload := "PK\x03\x04fake-zip-body"
+	c, seen := zipTicketServer(t, "tk_A-1", http.StatusOK, payload)
+
+	var buf bytes.Buffer
+	if err := c.DownloadZipTo(context.Background(), "Abc123", ZipOriginals, []int64{1, 2}, []int64{10}, &buf, 0); err != nil {
+		t.Fatalf("DownloadZipTo: %v", err)
+	}
+	want := []string{
+		`POST /api/v1/projects/Abc123/documents/originals-zip {"documentIds":[1,2],"folderIds":[10]}`,
+		`GET /api/v1/projects/Abc123/documents/originals-zip/tk_A-1`,
+	}
+	if got := seen(); !slices.Equal(got, want) {
+		t.Errorf("requests:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if buf.String() != payload {
+		t.Errorf("the ZIP body was not streamed as is: %q", buf.String())
+	}
+}
+
 func TestDownloadZipToResultsUsesResultsRoute(t *testing.T) {
-	var got capture
-	c := jsonServer(t, &got, 0, `zip`)
+	c, seen := zipTicketServer(t, "t1", http.StatusOK, "PK\x03\x04zip")
 
 	var buf bytes.Buffer
 	if err := c.DownloadZipTo(context.Background(), "Abc123", ZipResults, nil, []int64{10}, &buf, 0); err != nil {
 		t.Fatalf("DownloadZipTo: %v", err)
 	}
-	if got.path != "/api/v1/projects/Abc123/documents/results-zip" {
-		t.Errorf("path mismatch: %q", got.path)
+	got := seen()
+	if len(got) != 2 || !strings.HasPrefix(got[0], "POST /api/v1/projects/Abc123/documents/results-zip ") ||
+		got[1] != "GET /api/v1/projects/Abc123/documents/results-zip/t1" {
+		t.Errorf("requests: %v", got)
+	}
+}
+
+// When AIDF has nothing to include it answers 204; the empty body is not written and ErrEmptyZip is returned.
+// Current servers send it from the ticket download; older servers sent it from the POST. results leaves out
+// documents awaiting review, so its hint points to the analysis kind.
+func TestDownloadZipToNoContentIsEmptyZip(t *testing.T) {
+	hints := map[ZipKind]string{
+		ZipOriginals: "folders are not empty",
+		ZipResults:   "analysis kind",
+		ZipAnalysis:  "after it finishes",
+	}
+	for kind, hint := range hints {
+		for _, server := range []string{"ticket", "legacy"} {
+			t.Run(string(kind)+"/"+server, func(t *testing.T) {
+				var c *Client
+				if server == "ticket" {
+					c, _ = zipTicketServer(t, "t1", http.StatusNoContent, "")
+				} else {
+					// An older server answered the POST with 204; jsonServer also sets a JSON Content-Type on it.
+					var got capture
+					c = jsonServer(t, &got, http.StatusNoContent, ``)
+				}
+				var buf bytes.Buffer
+				err := c.DownloadZipTo(context.Background(), "Abc123", kind, []int64{1}, nil, &buf, 0)
+				if !errors.Is(err, ErrEmptyZip) {
+					t.Fatalf("expected ErrEmptyZip, got %v", err)
+				}
+				if !strings.Contains(err.Error(), hint) {
+					t.Errorf("no kind-specific hint %q: %v", hint, err)
+				}
+				if buf.Len() != 0 {
+					t.Errorf("nothing should be written on 204: %q", buf.String())
+				}
+			})
+		}
+	}
+}
+
+// An expired or already used ticket is 404 on GET. The message says so and never contains the ticket.
+func TestDownloadZipToExpiredTicket(t *testing.T) {
+	c, _ := zipTicketServer(t, "secret-ticket", http.StatusNotFound, `{"statusCode":404,"message":"gone"}`)
+	var buf bytes.Buffer
+	err := c.DownloadZipTo(context.Background(), "Abc123", ZipOriginals, []int64{1}, nil, &buf, 0)
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
+		t.Fatalf("want a 404 APIError, got %v", err)
+	}
+	if !strings.Contains(ae.Message, "expired or was already used") || !strings.Contains(ae.Message, "run the download again") {
+		t.Errorf("message: %q", ae.Message)
+	}
+	if strings.Contains(ae.Message+ae.Op, "secret-ticket") {
+		t.Errorf("the ticket leaked into the error: %q / %q", ae.Message, ae.Op)
+	}
+}
+
+// A JSON answer without a usable ticket fails without a GET. A ticket that does not fit a URL path segment is not sent.
+func TestDownloadZipToRejectsJSONWithoutTicket(t *testing.T) {
+	for name, body := range map[string]string{
+		"no ticket":    `{"ok":true}`,
+		"empty":        `{"ticket":""}`,
+		"path escape":  `{"ticket":"../../x"}`,
+		"not JSON":     `<html>`,
+		"denied (200)": `{"dataAccessDenied":true}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var gets atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					gets.Add(1)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(body))
+			}))
+			defer srv.Close()
+			c := New(srv.URL, "k", 5*time.Second, false)
+			var buf bytes.Buffer
+			err := c.DownloadZipTo(context.Background(), "Abc123", ZipOriginals, []int64{1}, nil, &buf, 0)
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			if name == "denied (200)" && !IsPermissionDenied(err) {
+				t.Errorf("a soft-gate denial must be a permission error: %v", err)
+			}
+			if n := gets.Load(); n != 0 {
+				t.Errorf("no GET may be sent without a valid ticket (%d sent)", n)
+			}
+		})
+	}
+}
+
+func TestDownloadZipToAnalysisUsesAnalysisRoute(t *testing.T) {
+	c, seen := zipTicketServer(t, "t1", http.StatusOK, "PK\x03\x04zip")
+
+	var buf bytes.Buffer
+	if err := c.DownloadZipTo(context.Background(), "Abc123", ZipAnalysis, []int64{3}, nil, &buf, 0); err != nil {
+		t.Fatalf("DownloadZipTo: %v", err)
+	}
+	want := []string{
+		`POST /api/v1/projects/Abc123/documents/analysis-zip {"documentIds":[3],"folderIds":[]}`,
+		`GET /api/v1/projects/Abc123/documents/analysis-zip/t1`,
+	}
+	if got := seen(); !slices.Equal(got, want) {
+		t.Errorf("requests: %v", got)
+	}
+}
+
+// An unknown kind is rejected without a request, and the message lists every kind that can be chosen.
+func TestDownloadZipToRejectsUnknownKind(t *testing.T) {
+	var got capture
+	c := jsonServer(t, &got, 0, `zip`)
+
+	var buf bytes.Buffer
+	err := c.DownloadZipTo(context.Background(), "Abc123", ZipKind("bogus"), []int64{1}, nil, &buf, 0)
+	if err == nil {
+		t.Fatal("expected an error for an unknown kind, got nil")
+	}
+	for _, k := range []string{"originals", "results", "analysis"} {
+		if !strings.Contains(err.Error(), k) {
+			t.Errorf("the message does not mention %s: %v", k, err)
+		}
+	}
+	if got.path != "" {
+		t.Errorf("no request should be sent: %q", got.path)
 	}
 }
 
@@ -178,5 +364,103 @@ func TestDownloadZipToRejectsOverMaxIDs(t *testing.T) {
 	}
 	if got.path != "" {
 		t.Errorf("exceeding the limit must not send a request: %q", got.path)
+	}
+}
+
+// A proxy may rewrite the ticket answer's Content-Type. A body starting with '{' (after optional whitespace or a
+// UTF-8 BOM) is still read as a ticket, because a ZIP never starts that way.
+func TestDownloadZipToTicketWithoutJSONType(t *testing.T) {
+	for _, answer := range []string{`{"ticket":"t1"}`, " \n" + `{"ticket":"t1"}`, "\xef\xbb\xbf" + `{"ticket":"t1"}`} {
+		testTicketWithoutJSONType(t, answer)
+	}
+}
+
+func testTicketWithoutJSONType(t *testing.T, answer string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte(answer))
+			return
+		}
+		if r.URL.Path != "/api/v1/projects/Abc123/documents/originals-zip/t1" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte("PK\x03\x04zip"))
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "k", 5*time.Second, false)
+	var buf bytes.Buffer
+	if err := c.DownloadZipTo(context.Background(), "Abc123", ZipOriginals, []int64{1}, nil, &buf, 0); err != nil {
+		t.Fatalf("%q: DownloadZipTo: %v", answer, err)
+	}
+	if buf.String() != "PK\x03\x04zip" {
+		t.Errorf("%q: body: %q", answer, buf.String())
+	}
+}
+
+// A 403 on the ticket download means permission or the selection was checked again and refused.
+func TestDownloadZipToTicketForbidden(t *testing.T) {
+	c, _ := zipTicketServer(t, "t1", http.StatusForbidden, `{"statusCode":403}`)
+	var buf bytes.Buffer
+	err := c.DownloadZipTo(context.Background(), "Abc123", ZipAnalysis, []int64{1}, nil, &buf, 0)
+	if !IsPermissionDenied(err) || !strings.Contains(err.Error(), "checked again when the download started") {
+		t.Fatalf("want the ticket 403 guidance, got %v", err)
+	}
+}
+
+// JSON from the ticket download instead of a ZIP: a soft-gate denial is a permission error, anything else says so.
+func TestDownloadZipToJSONFromTicketDownload(t *testing.T) {
+	for body, check := range map[string]func(error) bool{
+		`{"dataAccessDenied":true}`: IsPermissionDenied,
+		`{"something":"else"}`: func(err error) bool {
+			return err != nil && strings.Contains(err.Error(), "JSON instead of a ZIP")
+		},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodPost {
+				_, _ = w.Write([]byte(`{"ticket":"t1"}`))
+				return
+			}
+			_, _ = w.Write([]byte(body))
+		}))
+		c := New(srv.URL, "k", 5*time.Second, false)
+		var buf bytes.Buffer
+		err := c.DownloadZipTo(context.Background(), "Abc123", ZipResults, []int64{1}, nil, &buf, 0)
+		srv.Close()
+		if !check(err) {
+			t.Errorf("%s: unexpected error %v", body, err)
+		}
+		if buf.Len() != 0 {
+			t.Errorf("%s: nothing may be written: %q", body, buf.String())
+		}
+	}
+}
+
+// A transport failure on the ticket download must not print the ticket (net/http puts the URL into the error).
+func TestDownloadZipToTransportErrorHidesTicket(t *testing.T) {
+	const ticket = "secret-ticket-123"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"ticket":"` + ticket + `"}`))
+			return
+		}
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = conn.Close() // drop the connection before any response
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "k", 5*time.Second, false)
+	var buf bytes.Buffer
+	err := c.DownloadZipTo(context.Background(), "Abc123", ZipOriginals, []int64{1}, nil, &buf, 0)
+	if err == nil {
+		t.Fatal("expected a transport error, got nil")
+	}
+	if strings.Contains(err.Error(), ticket) {
+		t.Errorf("the ticket leaked into the error: %v", err)
 	}
 }

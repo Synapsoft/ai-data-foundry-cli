@@ -202,6 +202,28 @@ func TestParseFileExport409ThenSucceeds(t *testing.T) {
 	}
 }
 
+// A workflow that produces no result answers export with 409 NO_FINAL_RESULT. That never clears, so parse_file
+// must fail right away instead of polling until the timeout.
+func TestParseFileNoFinalResultFailsWithoutPolling(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "r")
+	f := &fakeAIDF{
+		uploadJSON:    uploadOK,
+		runJSON:       `{"sentCount":1,"dispatchedDocumentIds":[42]}`,
+		statusSeq:     []string{"succeeded"},
+		export409Left: 100,
+		export409Body: `{"code":"NO_FINAL_RESULT"}`,
+	}
+	client := f.start(t)
+	h := parseFileHandler(client, fastCfg(out, 2*time.Second))
+	_, _, err := h(context.Background(), nil, ParseFileInput{Path: writeInput(t, "in.pdf", "x"), ProjectID: "P1"})
+	if err == nil || !strings.Contains(err.Error(), "NO_FINAL_RESULT") {
+		t.Fatalf("want a NO_FINAL_RESULT error, got %v", err)
+	}
+	if f.exportCalls != 1 {
+		t.Errorf("export must not be retried: exportCalls=%d", f.exportCalls)
+	}
+}
+
 func TestParseFileExportStallReturnsTimeout(t *testing.T) {
 	// export stalls the body after 200 → the polling deadline cuts the export and returns a timeout handle.
 	out := filepath.Join(t.TempDir(), "r")

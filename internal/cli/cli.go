@@ -61,7 +61,7 @@ var commands = []command{
 	{"status", "<uuid>", "Show the current status once", noFlags(runStatus)},
 	{"result", "<uuid>", "Fetch results into --dest (nested ZIPs flattened)", bindResult},
 	{"upload", "<file>", "Upload only (no run)", noFlags(runUpload)},
-	{"download", "<uuid> | (--originals|--results) [--document N,…] [--folder N,…]", "Save the result ZIP without extracting. With --originals/--results, bundle documents and folders into one ZIP", bindDownload},
+	{"download", "<uuid> | (--originals|--results|--analysis) [--document N,…] [--folder N,…]", "Save the result ZIP without extracting. With --originals/--results/--analysis, bundle documents and folders into one ZIP", bindDownload},
 	{"flow presets", "", "List presets you can create a flow from", noFlags(runFlowPresets)},
 	{"flow use", "<preset>", "Create a flow from a preset and make it active, only if the project has no active flow (otherwise print the active flow). --activate always creates and activates", bindFlowUse},
 	{"flow list", "", "List the project's flows (* marks the active one)", noFlags(runFlowList)},

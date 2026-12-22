@@ -731,6 +731,23 @@ func TestResultReviewPendingExit(t *testing.T) {
 	}
 }
 
+// A workflow that produces no result: waiting does not help, so result and download do not suggest aidf wait.
+func TestResultNoFinalResultIsConflict(t *testing.T) {
+	const u = "550e8400-e29b-41d4-a716-446655440000"
+	doc := "/api/v1/external/documents/" + u
+	f := newRouteFake(t, map[string]stubResponse{
+		"GET " + doc + "/export": {http.StatusConflict, `{"code":"NO_FINAL_RESULT"}`},
+		"GET " + doc + "/status": {0, `{"status":"succeeded"}`},
+	})
+	for _, args := range [][]string{{"result", u, "--dest", t.TempDir()}, {"download", u, "--dest", t.TempDir()}} {
+		r := runRoutes(t, f, append([]string{"--json"}, args...)...)
+		e := jsonError(t, r.stderr)
+		if r.code != ExitConflict || e.Code != "no_final_result" || strings.Contains(e.Message, "aidf wait") {
+			t.Errorf("%v: %d %q", args[0], r.code, r.stderr)
+		}
+	}
+}
+
 // The server also reports a stopped document as failed. status shows the failure code with it.
 func TestStatusShowsFailureReason(t *testing.T) {
 	const u = "550e8400-e29b-41d4-a716-446655440000"

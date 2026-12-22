@@ -36,8 +36,10 @@ func ZipKind(v string) (api.ZipKind, string, error) {
 		return api.ZipOriginals, "originals.zip", nil
 	case string(api.ZipResults):
 		return api.ZipResults, "results.zip", nil
+	case string(api.ZipAnalysis):
+		return api.ZipAnalysis, "analysis.zip", nil
 	default:
-		return "", "", fmt.Errorf("kind must be originals or results: %q", v)
+		return "", "", fmt.Errorf("kind must be one of originals, results, analysis: %q", v)
 	}
 }
 
@@ -54,7 +56,7 @@ type ZipRequest struct {
 	OutputDir string // path normalized by ResolveOutputDir
 }
 
-// SaveZip atomically saves the originals or results ZIP of a set of documents and folders to path.
+// SaveZip atomically saves the originals, results or analysis ZIP of a set of documents and folders to path.
 // On failure nothing is left at path; an existing file is replaced only on success.
 // If the transfer hits the deadline, the returned error wraps context.DeadlineExceeded.
 func SaveZip(ctx context.Context, client *api.Client, cfg *config.Config, req ZipRequest, path string) error {
@@ -75,7 +77,7 @@ func SaveZip(ctx context.Context, client *api.Client, cfg *config.Config, req Zi
 	}, verifyZipSignature)
 }
 
-// DownloadZip saves the originals or results ZIP of a set of documents and folders to output_dir/<uuid>/ and returns the path.
+// DownloadZip saves the originals, results or analysis ZIP of a set of documents and folders to output_dir/<uuid>/ and returns the path.
 // Folder ZIPs can be very large, so they are not extracted. The location output_dir/<uuid>/ matches
 // parse_file results, so the existing TTL cleanup covers it.
 func DownloadZip(ctx context.Context, client *api.Client, cfg *config.Config, req ZipRequest) (string, error) {

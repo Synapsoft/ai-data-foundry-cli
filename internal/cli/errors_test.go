@@ -18,6 +18,7 @@ func TestClassifyConflictExitCode(t *testing.T) {
 		{&api.APIError{Status: http.StatusConflict, Code: api.CodeRevisionConflict, Message: "stale"}, "revision_conflict", ExitConflict},
 		{&api.APIError{Status: http.StatusConflict, Code: api.CodeFlowManual, Message: "manual"}, "flow_manual", ExitConflict},
 		{&api.APIError{Status: http.StatusConflict, Code: api.CodeNodeOutputPending, Message: "pending"}, "output_pending", ExitTimeout},
+		{&api.APIError{Status: http.StatusConflict, Code: api.CodeNoFinalResult, Message: "no result"}, "no_final_result", ExitConflict},
 		{&api.APIError{Status: http.StatusInternalServerError, Message: "boom"}, "api_error", ExitError},
 	}
 	for _, c := range cases {
