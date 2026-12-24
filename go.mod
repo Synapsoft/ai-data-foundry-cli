@@ -1,6 +1,6 @@
 module github.com/Synapsoft/ai-data-foundry-cli
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.5.0
